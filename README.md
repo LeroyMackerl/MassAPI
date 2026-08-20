@@ -1,2 +1,2 @@
 Documentation
-https://mass-api-doc.netlify.app/
+https://massapi-docs.netlify.app/
