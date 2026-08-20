@@ -1,0 +1,417 @@
+[
+ {
+  "en": "FlushMassCommands",
+  "descEn": "Immediately applies all deferred commands queued in the MassAPI command buffer. Call when queued operations must take effect within the same frame.",
+  "params": []
+ },
+ {
+  "en": "IsValid",
+  "descEn": "Checks that the handle points to a <b>valid, live</b> entity (built and not destroyed).",
+  "params": [
+   {
+    "name": "EntityHandle",
+    "type": "FEntityHandle",
+    "zh": "要检查的实体句柄",
+    "en": "The entity handle to check"
+   },
+   {
+    "name": "返回值 / Return",
+    "type": "bool",
+    "zh": "有效且存活为 true",
+    "en": "true when valid and alive"
+   }
+  ]
+ },
+ {
+  "en": "==",
+  "descEn": "True when both handles identify the same entity (compact == node, compares Index and Serial).",
+  "params": []
+ },
+ {
+  "en": "!=",
+  "descEn": "True when the handles identify different entities (compact != node).",
+  "params": []
+ },
+ {
+  "en": "DestroyEntity",
+  "descEn": "Destroys the entity. In deferred mode the destruction queues first and applies on flush. OnFinished fires when the operation completes (immediately or after flush).",
+  "params": [
+   {
+    "name": "EntityHandle",
+    "type": "FEntityHandle",
+    "zh": "要销毁的实体",
+    "en": "The entity to destroy"
+   },
+   {
+    "name": "bDeferred",
+    "type": "bool",
+    "zh": "true 经缓冲区排队",
+    "en": "true to queue via the buffer"
+   },
+   {
+    "name": "OnFinished",
+    "type": "FOnMassDeferredFinished",
+    "zh": "完成委托（可选）",
+    "en": "Optional completion delegate"
+   }
+  ]
+ },
+ {
+  "en": "DestroyEntities",
+  "descEn": "Batch destruction. Deferred mode queues the whole batch, applied on flush; OnFinished fires <b>once per entity</b>.",
+  "params": [
+   {
+    "name": "EntityHandles",
+    "type": "TArray&lt;FEntityHandle&gt;",
+    "zh": "要销毁的句柄数组",
+    "en": "Handles to destroy"
+   }
+  ]
+ },
+ {
+  "en": "BuildEntityFromTemplateData",
+  "descEn": "Builds one entity from a template. <b>In deferred mode the handle is reserved immediately</b> and the entity completes on flush — the returned handle is usable right away.",
+  "params": [
+   {
+    "name": "TemplateData",
+    "type": "FEntityTemplateData (ref)",
+    "zh": "定义组合与初值",
+    "en": "Defines composition and initial values"
+   },
+   {
+    "name": "返回值 / Return",
+    "type": "FEntityHandle",
+    "zh": "新建（或已预留）实体",
+    "en": "The new (or reserved) entity"
+   }
+  ]
+ },
+ {
+  "en": "BuildEntitiesFromTemplateData",
+  "descEn": "Builds Quantity identical entities from one template. Deferred mode reserves all handles at once. OnFinished fires per entity.",
+  "params": [
+   {
+    "name": "Quantity",
+    "type": "int32",
+    "zh": "生成数量",
+    "en": "How many to spawn"
+   }
+  ]
+ },
+ {
+  "en": "BuildEntitiesFromTemplateDataArray",
+  "descEn": "Builds one entity <b>per template entry</b> in the array, each with its own composition; returned handles map 1:1 to templates.",
+  "params": [
+   {
+    "name": "TemplateDatas",
+    "type": "TArray&lt;FEntityTemplateData&gt; (ref)",
+    "zh": "模板数据数组",
+    "en": "Array of template data"
+   }
+  ]
+ },
+ {
+  "en": "MatchEntityQuery",
+  "descEn": "Checks whether a single entity satisfies the query (composition All/Any/None + flags).",
+  "params": []
+ },
+ {
+  "en": "MatchEntitiesQuery",
+  "descEn": "Partitions a handle array into matching / unmatching groups by the query; <b>invalid entities go to the unmatching group</b>.",
+  "params": []
+ },
+ {
+  "en": "GetNumMatchingEntities",
+  "descEn": "Counts entities matching the query — <b>the production-logic favorite</b> (cheapest).",
+  "params": []
+ },
+ {
+  "en": "GetMatchingEntities",
+  "descEn": "Fetches all matching handles. <span style=\"color:var(--warn)\">⚠ Can return a giant array and hurt performance — prototyping only</span>; use counting or the ForEach node in production.",
+  "params": []
+ },
+ {
+  "en": "K2Node_ForEachMatchingEntities",
+  "descEn": "Query-driven expanded loop node. Entity list lives on the subsystem, cursor-based iteration, <b>nesting supported</b>; the cursor self-cleans when done. Internal functions are expanded by the K2Node. <b>Designed for one-shot event-driven logic; tick iteration is prototype-only.</b>",
+  "params": [
+   {
+    "name": "Query",
+    "type": "FEntityQuery",
+    "zh": "选择迭代实体",
+    "en": "Selects entities to iterate"
+   },
+   {
+    "name": "Element",
+    "type": "FEntityHandle",
+    "zh": "当前实体",
+    "en": "Current entity"
+   },
+   {
+    "name": "Index",
+    "type": "int32",
+    "zh": "从 0 起",
+    "en": "Zero-based"
+   }
+  ]
+ },
+ {
+  "en": "K2Node_ForEachEntityHandle",
+  "descEn": "Handle-array traversal node: copies the array then iterates by cursor, same semantics as ForEachMatchingEntities. <b>One-shot event logic fits; tick iteration is prototype-only.</b>",
+  "params": []
+ },
+ {
+  "en": "GetTemplateData",
+  "descEn": "Compiles a Blueprint-defined FEntityTemplate into runtime template data ready for spawning.",
+  "params": []
+ },
+ {
+  "en": "Conv_TemplateToTemplateData",
+  "descEn": "Auto-cast converter node (compact →): drag from a template pin and it appears.",
+  "params": []
+ },
+ {
+  "en": "IsEmpty_TemplateData",
+  "descEn": "Checks whether the template data is empty or invalid.",
+  "params": []
+ },
+ {
+  "en": "MakeTemplateDataFromEntity",
+  "descEn": "Snapshots a live entity: all tags, current fragment values, shared / const-shared fragments and flags. FEntityFlagFragment unpacks into the Flags array for <b>round-trip compatibility</b> with GetTemplateData.",
+  "params": [
+   {
+    "name": "bSuccess",
+    "type": "bool",
+    "zh": "实体有效并完成读取时为 true",
+    "en": "true when the entity was valid and read"
+   }
+  ]
+ },
+ {
+  "en": "MakeTemplateDataFromEntities",
+  "descEn": "Batch snapshots. Invalid entities are skipped with a warning — the result may be shorter than the input.",
+  "params": []
+ },
+ {
+  "en": "SetFragment_Entity_Unified",
+  "descEn": "Unified setter for <b>Fragment / SharedFragment / ConstSharedFragment</b> — dispatches automatically by the connected struct type. The editor node also supports bSetMember member-level writes.",
+  "params": [
+   {
+    "name": "FragmentType",
+    "type": "UScriptStruct",
+    "zh": "片段脚本结构体类型",
+    "en": "Script struct of the fragment"
+   },
+   {
+    "name": "InFragment",
+    "type": "wildcard",
+    "zh": "要写入的值",
+    "en": "Value to write"
+   },
+   {
+    "name": "bSuccess",
+    "type": "bool",
+    "zh": "操作成功为 true",
+    "en": "true on success"
+   }
+  ]
+ },
+ {
+  "en": "SetFragment_Template_Unified",
+  "descEn": "Unified in-template setter: overwrites an existing entry of the same type or adds one; edits in place.",
+  "params": []
+ },
+ {
+  "en": "GetFragment_Entity_Unified",
+  "descEn": "Unified reader for Fragment / Shared / ConstShared values from an entity.",
+  "params": [
+   {
+    "name": "OutFragment",
+    "type": "wildcard",
+    "zh": "接收读取结果",
+    "en": "Receives the value"
+   },
+   {
+    "name": "bSuccess",
+    "type": "bool",
+    "zh": "找到并读取成功为 true",
+    "en": "true when found and read"
+   }
+  ]
+ },
+ {
+  "en": "GetFragment_Template_Unified",
+  "descEn": "Unified reader for fragment values from template data.",
+  "params": []
+ },
+ {
+  "en": "RemoveFragment_Entity_Unified",
+  "descEn": "Removes a Fragment / Shared / ConstShared from an entity (triggers archetype migration). Returns true on success.",
+  "params": []
+ },
+ {
+  "en": "RemoveFragment_Template_Unified",
+  "descEn": "Removes the fragment from template data, in place.",
+  "params": []
+ },
+ {
+  "en": "HasFragment_Entity_Unified",
+  "descEn": "Checks whether the entity has the fragment (incl. shared / const-shared).",
+  "params": []
+ },
+ {
+  "en": "HasFragment_Template_Unified",
+  "descEn": "Checks whether the template contains the fragment.",
+  "params": []
+ },
+ {
+  "en": "AddTag_Entity",
+  "descEn": "Adds a tag; re-adding an existing tag is a no-op.",
+  "params": [
+   {
+    "name": "TagType",
+    "type": "UScriptStruct",
+    "zh": "标签类型（FMassTag 派生）",
+    "en": "Tag type (FMassTag-derived)"
+   }
+  ]
+ },
+ {
+  "en": "AddTag_Template",
+  "descEn": "Adds a tag to template data, in place.",
+  "params": []
+ },
+ {
+  "en": "RemoveTag_Entity",
+  "descEn": "Removes a tag; removing an absent tag is a no-op.",
+  "params": []
+ },
+ {
+  "en": "RemoveTag_Template",
+  "descEn": "Removes a tag from template data, in place.",
+  "params": []
+ },
+ {
+  "en": "HasTag_Entity",
+  "descEn": "Checks whether the entity has the tag.",
+  "params": []
+ },
+ {
+  "en": "HasTag_Template",
+  "descEn": "Checks whether the template contains the tag.",
+  "params": []
+ },
+ {
+  "en": "HasFlag_Entity",
+  "descEn": "Checks whether the flag is set. Requires FEntityFlagFragment on the entity, otherwise always false.",
+  "params": [
+   {
+    "name": "FlagToTest",
+    "type": "EEntityFlags",
+    "zh": "要检查的旗标位",
+    "en": "Flag bit to test"
+   }
+  ]
+ },
+ {
+  "en": "HasFlag_Template",
+  "descEn": "Checks the flag in template data. Requires FEntityFlagFragment in the template, otherwise always false.",
+  "params": []
+ },
+ {
+  "en": "SetFlag_Entity",
+  "descEn": "Sets the flag on the entity. Requires FEntityFlagFragment; returns false for invalid entities or a missing fragment.",
+  "params": []
+ },
+ {
+  "en": "SetFlag_Template",
+  "descEn": "Sets the flag in template data, creating / updating FEntityFlagFragment as needed.",
+  "params": []
+ },
+ {
+  "en": "ClearFlag_Entity",
+  "descEn": "Clears the flag on the entity. Requires FEntityFlagFragment.",
+  "params": []
+ },
+ {
+  "en": "ClearFlag_Template",
+  "descEn": "Clears the flag in template data; no-op when FEntityFlagFragment is absent.",
+  "params": []
+ },
+ {
+  "en": "HasFlag_EntityByName",
+  "descEn": "Checks an entity flag by its <b>registry name</b>, resolved through MassAPI Flags settings; false for unregistered names or a missing fragment.",
+  "params": [
+   {
+    "name": "FlagName",
+    "type": "FName",
+    "zh": "注册表中的旗标名",
+    "en": "Registered flag name"
+   }
+  ]
+ },
+ {
+  "en": "HasFlag_TemplateByName",
+  "descEn": "Checks a template flag by registry name; false when unregistered.",
+  "params": []
+ },
+ {
+  "en": "SetFlag_EntityByName",
+  "descEn": "Sets an entity flag by registry name. Returns false and does nothing for unregistered names or a missing fragment.",
+  "params": []
+ },
+ {
+  "en": "SetFlag_TemplateByName",
+  "descEn": "Sets a template flag by registry name; no-op when unregistered.",
+  "params": []
+ },
+ {
+  "en": "ClearFlag_EntityByName",
+  "descEn": "Clears an entity flag by registry name. Returns false and does nothing for unregistered names or a missing fragment.",
+  "params": []
+ },
+ {
+  "en": "ClearFlag_TemplateByName",
+  "descEn": "Clears a template flag by registry name; no-op when unregistered.",
+  "params": []
+ },
+ {
+  "en": "K2Node_MakeLiteralFlagName",
+  "descEn": "Flag-name literal node: a dropdown of all registry entries — no typos possible.",
+  "params": []
+ },
+ {
+  "en": "Conv_DoubleToFloat",
+  "descEn": "Double → Float auto-conversion (possible precision loss).",
+  "params": []
+ },
+ {
+  "en": "Conv_VectorToVector3f",
+  "descEn": "Double vector → single precision (Mass fragments use single).",
+  "params": []
+ },
+ {
+  "en": "Conv_QuatToQuat4f",
+  "descEn": "Double quaternion → single.",
+  "params": []
+ },
+ {
+  "en": "Conv_RotatorToRotator3f",
+  "descEn": "Double rotator → single.",
+  "params": []
+ },
+ {
+  "en": "Conv_TransformToTransform3f",
+  "descEn": "Double transform → single.",
+  "params": []
+ },
+ {
+  "en": "Conv_Vector2DToVector2f",
+  "descEn": "2D vector double → single.",
+  "params": []
+ },
+ {
+  "en": "Conv_Vector4ToVector4f",
+  "descEn": "4D vector double → single.",
+  "params": []
+ }
+]

@@ -1,0 +1,228 @@
+@ FlushMassCommands
+EN: Immediately applies all deferred commands queued in the MassAPI command buffer. Call when queued operations must take effect within the same frame.
+ZH: 立即执行 MassAPI 命令缓冲区中已排队的全部延迟命令。需要让排队操作<b>当帧生效</b>时调用。
+@ IsValid
+EN: Checks that the handle points to a <b>valid, live</b> entity (built and not destroyed).
+ZH: 检查句柄是否指向<b>有效且存活</b>的实体（已构建、未销毁）。
+  P|IsValid|EntityHandle|FEntityHandle
+  EN: The entity handle to check
+  ZH: 要检查的实体句柄
+  P|IsValid|返回值 / Return|bool
+  EN: true when valid and alive
+  ZH: 有效且存活为 true
+@ ==
+EN: True when both handles identify the same entity (compact == node, compares Index and Serial).
+ZH: 判断两个句柄是否指向同一实体（紧凑节点 ==，同时比较 Index 与 Serial）。
+@ !=
+EN: True when the handles identify different entities (compact != node).
+ZH: 判断两个句柄是否指向不同实体（紧凑节点 !=）。
+@ DestroyEntity
+EN: Destroys the entity. In deferred mode the destruction queues first and applies on flush. OnFinished fires when the operation completes (immediately or after flush).
+ZH: 销毁指定实体。延迟模式下销毁先入命令缓冲区，刷新时执行。OnFinished 在操作完成时触发（立即或刷新后）。
+  P|DestroyEntity|EntityHandle|FEntityHandle
+  EN: The entity to destroy
+  ZH: 要销毁的实体
+  P|DestroyEntity|bDeferred|bool
+  EN: true to queue via the buffer
+  ZH: true 经缓冲区排队
+  P|DestroyEntity|OnFinished|FOnMassDeferredFinished
+  EN: Optional completion delegate
+  ZH: 完成委托（可选）
+@ DestroyEntities
+EN: Batch destruction. Deferred mode queues the whole batch, applied on flush; OnFinished fires <b>once per entity</b>.
+ZH: 批量销毁。延迟模式下整批排队，刷新时执行；OnFinished <b>每个实体各触发一次</b>。
+  P|DestroyEntities|EntityHandles|TArray&lt;FEntityHandle&gt;
+  EN: Handles to destroy
+  ZH: 要销毁的句柄数组
+@ BuildEntityFromTemplateData
+EN: Builds one entity from a template. <b>In deferred mode the handle is reserved immediately</b> and the entity completes on flush — the returned handle is usable right away.
+ZH: 按模板构建单个实体。<b>延迟模式下句柄立即预留</b>、实体刷新时完成创建 —— 返回句柄可即刻使用。
+  P|BuildEntityFromTemplateData|TemplateData|FEntityTemplateData (ref)
+  EN: Defines composition and initial values
+  ZH: 定义组合与初值
+  P|BuildEntityFromTemplateData|返回值 / Return|FEntityHandle
+  EN: The new (or reserved) entity
+  ZH: 新建（或已预留）实体
+@ BuildEntitiesFromTemplateData
+EN: Builds Quantity identical entities from one template. Deferred mode reserves all handles at once. OnFinished fires per entity.
+ZH: 用同一条模板批量构建 Quantity 个相同实体。延迟模式下全部句柄立即预留。OnFinished 每实体各触发一次。
+  P|BuildEntitiesFromTemplateData|Quantity|int32
+  EN: How many to spawn
+  ZH: 生成数量
+@ BuildEntitiesFromTemplateDataArray
+EN: Builds one entity <b>per template entry</b> in the array, each with its own composition; returned handles map 1:1 to templates.
+ZH: 按数组中<b>每条模板各构建一个</b>实体，各自独立组合；返回句柄与模板一一对应。
+  P|BuildEntitiesFromTemplateDataArray|TemplateDatas|TArray&lt;FEntityTemplateData&gt; (ref)
+  EN: Array of template data
+  ZH: 模板数据数组
+@ MatchEntityQuery
+EN: Checks whether a single entity satisfies the query (composition All/Any/None + flags).
+ZH: 检查单个实体是否满足查询条件（组合 All/Any/None + 旗标）。
+@ MatchEntitiesQuery
+EN: Partitions a handle array into matching / unmatching groups by the query; <b>invalid entities go to the unmatching group</b>.
+ZH: 把句柄数组按查询条件拆分为匹配 / 不匹配两组；<b>无效实体归入不匹配组</b>。
+@ GetNumMatchingEntities
+EN: Counts entities matching the query — <b>the production-logic favorite</b> (cheapest).
+ZH: 统计世界中满足查询的实体数量 —— <b>正式逻辑的首选</b>（开销最小）。
+@ GetMatchingEntities
+EN: Fetches all matching handles. <span style="color:var(--warn)">⚠ Can return a giant array and hurt performance — prototyping only</span>; use counting or the ForEach node in production.
+ZH: 获取所有匹配实体句柄。<span style="color:var(--warn)">⚠ 可能返回巨型数组拖垮性能，仅原型期使用</span>；正式逻辑改用计数或 ForEach 节点。
+@ K2Node_ForEachMatchingEntities
+EN: Query-driven expanded loop node. Entity list lives on the subsystem, cursor-based iteration, <b>nesting supported</b>; the cursor self-cleans when done. Internal functions are expanded by the K2Node. <b>Designed for one-shot event-driven logic; tick iteration is prototype-only.</b>
+ZH: 查询驱动的展开式循环节点。实体列表存子系统、游标迭代、<b>支持嵌套</b>；迭代结束自动清理游标。内部函数由 K2Node 展开调用。<b>定位：一次性执行的事件逻辑；tick 遍历仅用于 prototype。</b>
+  P|K2Node_ForEachMatchingEntities|Query|FEntityQuery
+  EN: Selects entities to iterate
+  ZH: 选择迭代实体
+  P|K2Node_ForEachMatchingEntities|Element|FEntityHandle
+  EN: Current entity
+  ZH: 当前实体
+  P|K2Node_ForEachMatchingEntities|Index|int32
+  EN: Zero-based
+  ZH: 从 0 起
+@ K2Node_ForEachEntityHandle
+EN: Handle-array traversal node: copies the array then iterates by cursor, same semantics as ForEachMatchingEntities. <b>One-shot event logic fits; tick iteration is prototype-only.</b>
+ZH: 句柄数组遍历节点：复制数组后游标迭代，语义与 ForEachMatchingEntities 相同。<b>一次性事件逻辑适用；tick 遍历仅 prototype。</b>
+@ GetTemplateData
+EN: Compiles a Blueprint-defined FEntityTemplate into runtime template data ready for spawning.
+ZH: 把蓝图定义的 FEntityTemplate 编译为可直接生成实体的运行时模板数据。
+@ Conv_TemplateToTemplateData
+EN: Auto-cast converter node (compact →): drag from a template pin and it appears.
+ZH: 自动转换节点（autocast，紧凑 →）：拖出模板引脚即出现。
+@ IsEmpty_TemplateData
+EN: Checks whether the template data is empty or invalid.
+ZH: 检查模板数据是否为空或无效。
+@ MakeTemplateDataFromEntity
+EN: Snapshots a live entity: all tags, current fragment values, shared / const-shared fragments and flags. FEntityFlagFragment unpacks into the Flags array for <b>round-trip compatibility</b> with GetTemplateData.
+ZH: 为存活实体拍快照：捕获全部标签、片段现值、共享 / 常量共享片段与旗标。FEntityFlagFragment 拆解回 Flags 数组，与 GetTemplateData <b>往返兼容</b>。
+  P|MakeTemplateDataFromEntity|bSuccess|bool
+  EN: true when the entity was valid and read
+  ZH: 实体有效并完成读取时为 true
+@ MakeTemplateDataFromEntities
+EN: Batch snapshots. Invalid entities are skipped with a warning — the result may be shorter than the input.
+ZH: 批量快照。无效实体被跳过并记警告 —— 结果数组可能短于输入。
+@ SetFragment_Entity_Unified
+EN: Unified setter for <b>Fragment / SharedFragment / ConstSharedFragment</b> — dispatches automatically by the connected struct type. The editor node also supports bSetMember member-level writes.
+ZH: 统一设置实体上的 <b>Fragment / SharedFragment / ConstSharedFragment</b> —— 节点按接入引脚的结构体类型自动分派。编辑器节点还支持 bSetMember 成员级写入。
+  P|SetFragment_Entity_Unified|FragmentType|UScriptStruct
+  EN: Script struct of the fragment
+  ZH: 片段脚本结构体类型
+  P|SetFragment_Entity_Unified|InFragment|wildcard
+  EN: Value to write
+  ZH: 要写入的值
+  P|SetFragment_Entity_Unified|bSuccess|bool
+  EN: true on success
+  ZH: 操作成功为 true
+@ SetFragment_Template_Unified
+EN: Unified in-template setter: overwrites an existing entry of the same type or adds one; edits in place.
+ZH: 统一在模板数据中设置片段：同类型条目存在则<b>覆盖</b>，否则新增；原地修改。
+@ GetFragment_Entity_Unified
+EN: Unified reader for Fragment / Shared / ConstShared values from an entity.
+ZH: 统一从实体读取 Fragment / Shared / ConstShared 片段值。
+  P|GetFragment_Entity_Unified|OutFragment|wildcard
+  EN: Receives the value
+  ZH: 接收读取结果
+  P|GetFragment_Entity_Unified|bSuccess|bool
+  EN: true when found and read
+  ZH: 找到并读取成功为 true
+@ GetFragment_Template_Unified
+EN: Unified reader for fragment values from template data.
+ZH: 统一从模板数据读取片段值。
+@ RemoveFragment_Entity_Unified
+EN: Removes a Fragment / Shared / ConstShared from an entity (triggers archetype migration). Returns true on success.
+ZH: 从实体移除 Fragment / Shared / ConstShared 片段（会引发原型迁移）。成功返回 true。
+@ RemoveFragment_Template_Unified
+EN: Removes the fragment from template data, in place.
+ZH: 从模板数据移除片段，原地修改。
+@ HasFragment_Entity_Unified
+EN: Checks whether the entity has the fragment (incl. shared / const-shared).
+ZH: 检查实体是否拥有指定片段（含共享 / 常量共享）。
+@ HasFragment_Template_Unified
+EN: Checks whether the template contains the fragment.
+ZH: 检查模板数据是否包含指定片段。
+@ AddTag_Entity
+EN: Adds a tag; re-adding an existing tag is a no-op.
+ZH: 为实体添加标签；重复添加已有标签为 no-op。
+  P|AddTag_Entity|TagType|UScriptStruct
+  EN: Tag type (FMassTag-derived)
+  ZH: 标签类型（FMassTag 派生）
+@ AddTag_Template
+EN: Adds a tag to template data, in place.
+ZH: 向模板数据添加标签，原地修改。
+@ RemoveTag_Entity
+EN: Removes a tag; removing an absent tag is a no-op.
+ZH: 从实体移除标签；移除不存在的标签为 no-op。
+@ RemoveTag_Template
+EN: Removes a tag from template data, in place.
+ZH: 从模板数据移除标签，原地修改。
+@ HasTag_Entity
+EN: Checks whether the entity has the tag.
+ZH: 检查实体是否拥有指定标签。
+@ HasTag_Template
+EN: Checks whether the template contains the tag.
+ZH: 检查模板数据是否包含指定标签。
+@ HasFlag_Entity
+EN: Checks whether the flag is set. Requires FEntityFlagFragment on the entity, otherwise always false.
+ZH: 检查实体上是否设置指定旗标。要求实体带 FEntityFlagFragment，否则恒为 false。
+  P|HasFlag_Entity|FlagToTest|EEntityFlags
+  EN: Flag bit to test
+  ZH: 要检查的旗标位
+@ HasFlag_Template
+EN: Checks the flag in template data. Requires FEntityFlagFragment in the template, otherwise always false.
+ZH: 检查模板数据中的旗标。要求模板含 FEntityFlagFragment，否则恒为 false。
+@ SetFlag_Entity
+EN: Sets the flag on the entity. Requires FEntityFlagFragment; returns false for invalid entities or a missing fragment.
+ZH: 在实体上置位旗标。要求实体带 FEntityFlagFragment；实体无效或缺片段返回 false。
+@ SetFlag_Template
+EN: Sets the flag in template data, creating / updating FEntityFlagFragment as needed.
+ZH: 在模板数据中置位旗标，必要时自动创建 / 更新 FEntityFlagFragment。
+@ ClearFlag_Entity
+EN: Clears the flag on the entity. Requires FEntityFlagFragment.
+ZH: 清除实体上的旗标。要求实体带 FEntityFlagFragment。
+@ ClearFlag_Template
+EN: Clears the flag in template data; no-op when FEntityFlagFragment is absent.
+ZH: 清除模板数据中的旗标；FEntityFlagFragment 不存在时不做任何事。
+@ HasFlag_EntityByName
+EN: Checks an entity flag by its <b>registry name</b>, resolved through MassAPI Flags settings; false for unregistered names or a missing fragment.
+ZH: 按<b>注册表名</b>检查实体旗标。名字经 MassAPI Flags 设置解析；未注册或缺片段返回 false。
+  P|HasFlag_EntityByName|FlagName|FName
+  EN: Registered flag name
+  ZH: 注册表中的旗标名
+@ HasFlag_TemplateByName
+EN: Checks a template flag by registry name; false when unregistered.
+ZH: 按注册表名检查模板旗标；未注册返回 false。
+@ SetFlag_EntityByName
+EN: Sets an entity flag by registry name. Returns false and does nothing for unregistered names or a missing fragment.
+ZH: 按注册表名在实体上置位旗标。名字未注册或缺片段时返回 false 且不修改。
+@ SetFlag_TemplateByName
+EN: Sets a template flag by registry name; no-op when unregistered.
+ZH: 按注册表名在模板中置位旗标；未注册时不做任何事。
+@ ClearFlag_EntityByName
+EN: Clears an entity flag by registry name. Returns false and does nothing for unregistered names or a missing fragment.
+ZH: 按注册表名清除实体旗标。名字未注册或缺片段时返回 false 且不修改。
+@ ClearFlag_TemplateByName
+EN: Clears a template flag by registry name; no-op when unregistered.
+ZH: 按注册表名清除模板旗标；未注册时不做任何事。
+@ K2Node_MakeLiteralFlagName
+EN: Flag-name literal node: a dropdown of all registry entries — no typos possible.
+ZH: 旗标名字面量节点：下拉列出注册表全部条目，杜绝拼写错误。
+@ Conv_DoubleToFloat
+EN: Double → Float auto-conversion (possible precision loss).
+ZH: Double → Float 自动转换（可能损失精度）。
+@ Conv_VectorToVector3f
+EN: Double vector → single precision (Mass fragments use single).
+ZH: 双精度向量 → 单精度向量（Mass 片段常用单精度）。
+@ Conv_QuatToQuat4f
+EN: Double quaternion → single.
+ZH: 双精度四元数 → 单精度。
+@ Conv_RotatorToRotator3f
+EN: Double rotator → single.
+ZH: 双精度旋转 → 单精度。
+@ Conv_TransformToTransform3f
+EN: Double transform → single.
+ZH: 双精度变换 → 单精度。
+@ Conv_Vector2DToVector2f
+EN: 2D vector double → single.
+ZH: 二维向量双精度 → 单精度。
+@ Conv_Vector4ToVector4f
+EN: 4D vector double → single.
+ZH: 四维向量双精度 → 单精度。

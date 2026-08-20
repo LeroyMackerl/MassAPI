@@ -1,0 +1,1111 @@
+#0	Standalone Plugin · Open Source
+
+#1	Getting Started
+
+#2	Module Overview
+
+#3	Why MassAPI Exists
+
+#4	Quick Start
+
+#5	Core Concepts
+
+#6	Composition Model
+
+#7	Entity Handles
+
+#8	Templates & Snapshots
+
+#9	Entity Queries
+
+#10	Flag System
+
+#11	Deferred Execution
+
+#12	Field Guide
+
+#13	Official API vs MassAPI
+
+#14	NEW
+
+#15	API Reference
+
+#16	Blueprint Library
+
+#17	Editor Nodes
+
+#18	C++ Subsystem
+
+#19	Core Types
+
+#20	Deprecation Map
+
+#21	Appendix
+
+#22	Parallel Gatherer
+
+#23	Engine Compatibility
+
+#24	Best Practices
+
+#25	Author on Fab
+
+#26	QQ Group
+
+#27	◈ Standalone Open-Source Plugin · A Blueprint & C++ Accelerator for MassEntity
+
+#28	A High-Performance
+
+#29	MassEntity
+
+#30	Entity API Layer
+
+#31	MassAPI is a Blueprint-friendly layer over the UE MassEntity framework: compositional entity building, unified fragment read/write, All / Any / None queries, 128-bit dynamic flags, template snapshots and a deferred command buffer — bringing 100k-scale entity crowds within reach of both Blueprint and C++.
+
+#32	Field Guide: Official vs MassAPI
+
+#33	Browse Blueprint API
+
+#34	Plugin
+
+#35	Standalone · Open Source
+
+#36	Engine
+
+#37	Modules
+
+#38	Platforms
+
+#39	MassAPI is a standalone open-source plugin (runtime phase
+
+#40	), designed to be depended on by any game or plugin. It talks directly to the engine's
+
+#41	 underneath, and exposes two interfaces on top — a
+
+#42	Blueprint function library
+
+#43	 (with custom K2 nodes) and a
+
+#44	templated C++ subsystem
+
+#45	, while a set of centralized version macros covers UE 5.6 / 5.7 / 5.8+ Mass API differences simultaneously.
+
+#46	Blueprint Function Library
+
+#47	<code>UMassAPIFuncLib</code> — entity build / destroy, composition read-write, query stats, template snapshots, math conversions — all with bilingual docs and searchable keywords.
+
+#48	Core Subsystem
+
+#49	<code>UMassAPISubsystem</code> — holds the shared command buffer, query-matching hot paths, variadic entity building and the full template / flag operation set.
+
+#50	The <code>MassAPIUncooked</code> module provides wildcard-pin Get / Set Fragment nodes, Tag / Flag operation nodes and the expanded ForEach Matching Entities loop.
+
+#51	128-Bit Flags
+
+#52	<code>FEntityFlagFragment</code> stores dynamic state in two int64 bitmasks with an atomic spinlock — adding or clearing flags never triggers an Archetype migration.
+
+#53	Composition + Flag Queries
+
+#54	<code>FEntityQuery</code> matches composition via All / Any / None lists plus an independent flag-bitmask condition; a built-in FNV-1a config signature rebuilds lazy caches even when Blueprint mutates the arrays directly.
+
+#55	Deferred Command Buffer
+
+#56	Every write supports <code>bDeferred</code>: queued via the shared command buffer in Blueprint, or via <code>Context.Defer()</code> inside processors; handles reserve immediately and land atomically on flush.
+
+#57	Module Dependency Map
+
+#58	Positioning:
+
+#59	MassAPI never changes MassEntity's data layout — it is a pure accelerator. You can freely mix native
+
+#60	API in C++; every handle MassAPI hands you converts losslessly to
+
+#61	.
+
+#62	See Section 10 for a production case study of how a large project mixes both sides.
+
+#63	The engine's MassEntity framework is powerful but assumes a C++-only, processor-centric world: Blueprint has no entry point at all, ad-hoc access from game-thread code means boilerplate, and marking runtime state relies on tags — every flip migrates the archetype. MassAPI exists to fix exactly these three frictions, in three complementary roles:
+
+#64	① Blueprint Facade
+
+#65	The only Blueprint-facing surface over MassEntity: ~60 function-library nodes, wildcard K2 nodes, expanded ForEach loops — designers compose, snapshot and query entities without a line of C++.
+
+#66	② Syntax Shortcuts
+
+#67	The official multi-step ceremony (template data → shared-fragment dedup → archetype → batch create → write-back) collapses into one variadic call; query declarations collapse into one fluent chain. Same engine calls underneath — far less typing.
+
+#68	③ Capability Gaps
+
+#69	What the official framework simply lacks: migration-free dynamic flags, per-entity ad-hoc matching, entity snapshots, game-thread deferred commands with callbacks, lock-free parallel gathering, engine-version isolation.
+
+#70	Intended Workflow: Who Builds, Who Operates
+
+#71	MassAPI is NOT a tool for developing Mass systems in pure Blueprint. The intended division of labor: C++ programmers BUILD the Mass system — processors, fragments, queries, the hot loops — while non-coders OPERATE that system from the editor via nodes: debugging, verifying, wiring gameplay reactions, building tools. The plugin's own tooltips state this consistently ("Faster than the engine ForEachLoop — still, prototyping only"):
+
+#72	Task
+
+#73	Right Vehicle
+
+#74	Note
+
+#75	Build the Mass system: processors, fragments, queries, tick hot loops
+
+#76	The programmer's territory — see the Section 10 selection rules
+
+#77	Event-driven, one-shot logic: spawn a batch from a button, snapshot checks, editor utilities, query verification
+
+#78	incl. ForEach nodes
+
+#79	✓ The designed use of the ForEach nodes
+
+#80	Tick-level iteration over masses of entities
+
+#81	A BP ForEach can technically mimic a processor, but the loop body is Blueprint bytecode — no comparison with C++. Prototype only; move to a processor once the design settles.
+
+#82	What Gets Dramatically Shorter
+
+#83	These tasks are all possible with official APIs — MassAPI just removes the ceremony. Line counts below come from the actual wrapper implementations in MassAPISubsystem.cpp:
+
+#84	Official Path
+
+#85	MassAPI
+
+#86	Batch spawn with initial values
+
+#87	6 steps: template data → GetOrCreateSharedFragment dedup → CreateArchetype → BatchCreateEntities → entity collections → BatchSetEntityFragmentValues
+
+#88	1 variadic call
+
+#89	Declare a processor query
+
+#90	One AddRequirement per fragment, each with Access + Presence enums; tags need a separate AddTagRequirement call
+
+#91	1 fluent chain
+
+#92	Cross-entity read by handle
+
+#93	Acquire manager → construct FMassEntityView → GetFragmentData
+
+#94	1 call, guard built in
+
+#95	Deferred spawn, atomically
+
+#96	Reserve a handle, then hand-assemble PushCommand calls per fragment/tag
+
+#97	1 call = 1 atomic command
+
+#98	Set a template fragment value
+
+#99	Scan GetInitialFragmentValues yourself and handle add-vs-overwrite
+
+#100	overwrite-or-add in one
+
+#101	Anything from Blueprint
+
+#102	Not possible — no Blueprint API exists
+
+#103	nodes + wildcard pins
+
+#104	Example A — Spawn 1,000 Enemies (6 lines of ceremony → 1 call)
+
+#105	Official (what the wrapper does for you)
+
+#106	Example B — Declare a Query (per-fragment enum pairs → one chain)
+
+#107	Official
+
+#108	MassAPI Builder
+
+#109	What the Official Framework Lacks — and MassAPI Adds
+
+#110	These have no official equivalent at any verbosity — the capability itself is missing:
+
+#111	Capability
+
+#112	Official Status
+
+#113	MassAPI Supplement
+
+#114	Blueprint access
+
+#115	None — MassEntity has zero BP API
+
+#116	FuncLib + K2 wildcard nodes + ForEach + BP-editable FEntityQuery
+
+#117	Migration-free state bits
+
+#118	Only tags — every flip migrates the archetype
+
+#119	FEntityFlagFragment: 128 bits in one fragment, atomic spinlock, flag query lists
+
+#120	Per-entity ad-hoc match
+
+#121	Queries are bound to processors and iterate chunks — no one-shot check (engine API audit: see Section 07)
+
+#122	MatchQuery: composition + flags decided in one call (damage overlap, trace filtering)
+
+#123	Entity snapshot / clone
+
+#124	Templates are build-only — no way to read a live entity back
+
+#125	MakeTemplateDataFromEntity round-trips entities ↔ editable templates
+
+#126	Game-thread deferred ops
+
+#127	Command buffers belong to processor phases
+
+#128	Subsystem-owned shared buffer + Flush node + OnFinished delegates, bDeferred on every op
+
+#129	Parallel result gathering
+
+#130	Roll your own synchronization
+
+#131	FParallelGatherer: TLS slot buffers, lock-free, hardware-sized overflow
+
+#132	Engine-version isolation
+
+#133	Mass API broke across 5.6 → 5.7 → 5.8 (bit sets unified, accessors renamed; break audit: see Section 17)
+
+#134	MassAPIVersion.h macros — business code unchanged across versions
+
+#135	Designer-friendly flag naming
+
+#136	—
+
+#137	FName → bit registry in Project Settings, dropdown literal nodes, by-name query lists
+
+#138	Atomic deferred spawn
+
+#139	Reserve + per-fragment PushCommand assembly
+
+#140	BuildEntityDefer merges ALL fragments + tags into ONE create command
+
+#141	No reinvented wheels:
+
+#142	everything the official framework already does well — chunk iteration, processor scheduling, the Context.Defer() ordering guarantee — MassAPI leaves untouched and simply forwards to (see Section 10 for the production mix). What it adds never touches the hot path: flags live in an ordinary fragment, the BP facade runs on the game thread, and the builder still produces a native FMassEntityQuery.
+
+#143	Blueprint: Spawn a Thousand Entities in Three Steps
+
+#144	① Compose a template
+
+#145	Add an
+
+#146	variable, fill Tags, Fragments and initial Flags in Details;
+
+#147	② Convert to data
+
+#148	Compile it with
+
+#149	 (or the autocast node
+
+#150	);
+
+#151	③ Batch build
+
+#152	Call
+
+#153	, set the quantity, check
+
+#154	 to queue safely within the same frame.
+
+#155	Blueprint Flow
+
+#156	C++ Equivalent
+
+#157	C++: Build.cs & Module Activation
+
+#158	Showcase project:
+
+#159	The plugin ships a showcase Blueprint
+
+#160	, which demonstrates nearly every node in the function library — a handy Blueprint wiring cheatsheet.
+
+#161	The Composition Model
+
+#162	A Mass entity is a composition of tags plus data fragments. Entities sharing the same composition fall into the same Archetype, stored compactly in chunks. MassAPI keeps the engine's five building blocks and unifies their read/write paths:
+
+#163	Building Block
+
+#164	Base Class
+
+#165	Semantics
+
+#166	Typical Use
+
+#167	Private per-entity data
+
+#168	Health, location, velocity
+
+#169	Zero-data marker
+
+#170	One mutable copy shared by equal values
+
+#171	Team config, render params
+
+#172	Shared and immutable
+
+#173	Constant coefficient tables
+
+#174	One copy per chunk
+
+#175	Chunk-level accumulators
+
+#176	MassAPI extension: 128-bit dynamic flags
+
+#177	Runtime state switches without archetype migration
+
+#178	Key difference:
+
+#179	Adding or removing Tags / Fragments changes the entity's composition → the entity
+
+#180	migrates
+
+#181	 between archetypes (costly). But
+
+#182	 is just two int64s inside an ordinary fragment — setting or clearing a flag
+
+#183	never triggers migration
+
+#184	 — prefer flags for high-frequency state flips.
+
+#185	Unified Read/Write Nodes (Wildcard Pins)
+
+#186	The editor nodes
+
+#187	have a wildcard struct data pin: whatever type you connect, the node dispatches automatically as Fragment / SharedFragment / ConstSharedFragment, and DataSource accepts entity handles, template data, or arrays of either — one node replaces 3 × 4 = 12 legacy nodes.
+
+#188	(entity / template / array)
+
+#189	(wildcard)
+
+#190	The node also supports member-level writes: check the node property
+
+#191	 and the pin switches to an
+
+#192	 member selector, letting you write a deep nested field directly instead of setting the whole struct. Try it below:
+
+#193	FAgentStats · member path (multi-select):
+
+#194	Unchecked — whole-struct write:
+
+#195	InFragment is a wildcard struct pin: you must connect a complete fragment (changing one field means rebuild-the-struct). The no-bSetMember equivalent is Get Fragment → Break → modify → Make → Set Fragment.
+
+#196	Checked — member-level write:
+
+#197	The wildcard pin disappears, replaced by input pins named after member paths (FStructRecursiveMemberReference supports recursive nesting and multi-select). The node reads-modify-writes internally — you only touch the members you wire.
+
+#198	The same node also adapts to what feeds its DataSource pin — connect an EntityHandle or a TemplateData and the pin layout changes accordingly (type inference via
+
+#199	). Try it:
+
+#200	Click a source to wire it into DataSource:
+
+#201	Connected EntityHandle — entity version:
+
+#202	writes a live entity; supports deferred queuing (bDeferred + OnFinished completion delegate) and reports bSuccess. Compiles to SetFragment_Entity_Unified.
+
+#203	Connected TemplateData — template version:
+
+#204	edits the template in place (UPARAM ref) with no command buffer involved — so the bDeferred / OnFinished / bSuccess pins simply don't exist. Compiles to SetFragment_Template_Unified.
+
+#205	Entity Handles — FEntityHandle
+
+#206	FEntityHandle is the Blueprint-friendly wrapper of the engine's FMassEntityHandle:
+
+#207	:
+
+#208	 locates the slot,
+
+#209	 is a generation counter that defeats handle-reuse confusion. The C++ side provides an implicit conversion operator for zero-cost interop with native handles.
+
+#210	Blueprint check that the handle points to a live, built entity;
+
+#211	compact comparison nodes, checking both Index and Serial;
+
+#212	A handle is a weak reference: it is not nulled when the entity is destroyed — always IsValid before use;
+
+#213	In deferred builds the handle is reserved immediately, so it can be safely passed around before the entity actually exists.
+
+#214	The template system has two layers: <code class="inline-code">FEntityTemplate</code> is the editor-friendly layer (FInstancedStruct arrays with editable initial values); <code class="inline-code">FEntityTemplateData</code> is the runtime handle layer (a shared pointer to native <code class="inline-code">FMassEntityTemplateData</code>). They convert both ways:
+
+#215	is the editor-friendly layer
+
+#216	is the runtime handle layer
+
+#217	They convert both ways:
+
+#218	FEntityTemplate Editable Properties
+
+#219	Property
+
+#220	Type
+
+#221	Description
+
+#222	Tag list, base class restricted to FMassTag
+
+#223	Fragments + initial values, base restricted to FMassFragment
+
+#224	Mutable shared fragments, base restricted to FMassSharedFragment
+
+#225	Const shared fragments, base restricted to FMassConstSharedFragment
+
+#226	Initial flags, packed into FEntityFlagFragment at compile time
+
+#227	Round-trip snapshots:
+
+#228	Make Template Data From Entity unpacks the entity's FEntityFlagFragment back into the
+
+#229	array, so the
+
+#230	entity → template → entity
+
+#231	clone chain is lossless (tags, current fragment values, shared / const-shared fragments all captured). The batch version MakeTemplateDataFromEntities skips invalid entities with a warning, so the result may be shorter than the input.
+
+#232	Entity Queries — FEntityQuery
+
+#233	One query = six arrays. Three composition lists (UScriptStruct elements, auto-recognized as Tag / Fragment / Shared / Chunk) plus three flag lists (FName elements resolved through the registry). Empty lists always pass.
+
+#234	List
+
+#235	When Empty
+
+#236	Must have ALL (AND)
+
+#237	Passes
+
+#238	At least ONE (OR)
+
+#239	Must have NONE (NOT)
+
+#240	All flags set (resolved by name)
+
+#241	Passes (flag check skipped)
+
+#242	At least one bit set
+
+#243	All bits clear
+
+#244	Self-healing caches:
+
+#245	Blueprint mutates these six arrays directly (BP cannot call MarkCacheDirty). On every access the query folds all six arrays into an FNV-1a
+
+#246	config signature; a mismatch re-marks every lazy cache (composition descriptors + flag bitmasks) dirty and rebuilds it. Zero user action required — caches never go stale.
+
+#247	C++ Fluent Builder — FEntityQueryBuilder
+
+#248	Configure native queries inside a processor's ConfigureQueries() with chained syntax; the two compile-time tags MARO / MARW declare read-only vs read-write — a ConstSharedFragment mistakenly declared ReadWrite fails at compile time.
+
+#249	with chained syntax;
+
+#250	declare read-only / read-write; a const-shared fragment misconfigured as ReadWrite fails the build.
+
+#251	Query Entry Points Compared
+
+#252	Entry
+
+#253	Best For
+
+#254	Counting
+
+#255	Cheapest — preferred in production logic
+
+#256	Per-entity processing
+
+#257	Cursor-based expansion, nesting supported
+
+#258	Single-entity decision
+
+#259	Pure function
+
+#260	Partition an array
+
+#261	Invalid entities go to the unmatched group
+
+#262	Fetch full array
+
+#263	⚠ Can produce a giant array — prototyping only
+
+#264	Why Single-Entity Matching Is MassAPI-Only
+
+#265	We audited the engine sources of UE 5.6 / 5.7 / 5.8: the public surface of FMassEntityQuery contains no entry point that tests one specific entity. The closest official APIs and why none of them answers the question:
+
+#266	's public API surface has no entry point that tests one specific entity. The closest official APIs, and why none of them suffices:
+
+#267	Official API
+
+#268	What It Actually Does
+
+#269	Why It Can't Answer 'Does THIS Entity Match'
+
+#270	Sums entity counts over matching archetypes — engine comment: 'the number of entities this given query would process if called now'
+
+#271	Aggregate count only, grouped by archetype — cannot locate one specific entity
+
+#272	Archetype-level composition match extension point
+
+#273	Input is a composition descriptor, not an entity handle
+
+#274	Finds archetypes satisfying requirements
+
+#275	Also archetype-level
+
+#276	Iterates and executes
+
+#277	Running a full iteration to test one entity is absurd overhead
+
+#278	The only official path is to roll it yourself: fetch GetArchetypeComposition's bit sets, hand-compare HasAll / HasAny, handle shared-fragment values, plus activity checks — exactly what MassAPI's MatchQueryComposition does internally (the HAS_ALL_COMPOSITION version macros exist for precisely this):
+
+#279	's bit sets, hand-compare HasAll / HasAny, handle shared-fragment values, plus activity checks — exactly what MassAPI's
+
+#280	does internally, line by line (the
+
+#281	version macros exist for precisely this):
+
+#282	Official — Roll Your Own
+
+#283	Beyond mere existence:
+
+#284	① the flags dimension (no such concept in the official framework); ② Blueprint nodes — Match Entity Query / Match Entities Query; ③ the hot-loop variant MatchQueryCompositionAndFlags reused by spatial gather loops — in the Section 10 case project, damage-overlap checks, trace filtering and squadmate-target validation all run through it (24 call sites).
+
+#285	The Flag System
+
+#286	EEntityFlags provides 128 bits (Flag0 … Flag127): 0–63 live in FEntityFlagFragment::Flags (low int64), 64–127 in FlagsHigh (high int64). Reads and writes go through an atomic spinlock (check-first, near-zero cost uncontended) and are safe to call from parallel processors.
+
+#287	Interactive Demo: How the Bitmask Is Laid Out
+
+#288	Click any bit cell to toggle it and watch the low / high masks update:
+
+#289	Flags (low 64 bits · 0–63)
+
+#290	FlagsHigh (high 64 bits · 64–127)
+
+#291	Current mask
+
+#292	Random 8 bits
+
+#293	Clear
+
+#294	Use Flags by Name (Recommended)
+
+#295	Referencing Flag37 directly is unreadable. MassAPI provides an FName → EEntityFlags registry under Project Settings → Plugins → MassAPI Flags (stored in Config/DefaultMassAPI.ini; the registry starts empty — you or an integrating plugin populate it). After that, Blueprint works entirely by name:
+
+#296	is unreadable. MassAPI provides an FName → EEntityFlags registry under Project Settings → Plugins → MassAPI Flags (stored in Config/DefaultMassAPI.ini; the registry starts empty — you or an integrating plugin populate it). Then Blueprint works entirely by name:
+
+#297	Two ways to fill the registry:
+
+#298	① <b>Editor Project Settings</b> (Project Settings → Plugins → MassAPI Flags) — the most convenient for humans: add entries in the UI and the editor writes DefaultMassAPI.ini for you;
+
+#299	② <b>Edit the INI directly</b> (see the first tab below) — equally valid, and the natural fit for agent / automation / version-control tooling that diffs plain text.
+
+#300	Prerequisite:
+
+#301	Flag operations require the entity (or template) to <b>carry FEntityFlagFragment</b>. When building from a template, putting at least one flag in the Flags array (or adding the fragment directly) wires it in automatically; without the fragment Set / Clear return false and Has is always false — the template variants create it when needed. Unregistered names likewise return false and modify nothing.
+
+#302	Deferred Execution & the Command Buffer
+
+#303	Every write (build / destroy / composition change / flag) takes a <code class="inline-code">bDeferred</code> parameter. In deferred mode the command is queued, the handle is reserved immediately, and the effect lands atomically on flush — so returned handles can be passed around right away. This matches the Mass processor execution model: never mutate the data layout during iteration; changes land at safe points within the frame.
+
+#304	parameter. In deferred mode commands queue, handles reserve immediately, and effects land atomically on flush — returned handles are usable right away. This aligns with the Mass processor model: never mutate layout during iteration; changes land at in-frame safe points.
+
+#305	Context
+
+#306	Buffer
+
+#307	Flush
+
+#308	Blueprint / game thread (outside processors)
+
+#309	 shared buffer
+
+#310	Blueprint node <code>Flush Mass Commands</code>; or the subsystem Tick flushes automatically
+
+#311	Inside Mass processors
+
+#312	 processor buffer
+
+#313	The framework flushes at the end of the processor group
+
+#314	C++ self-held buffer
+
+#315	 passed directly
+
+#316	Manual FlushCommandBuffer()
+
+#317	Warning:
+
+#318	Inside processor contexts <b>do NOT</b> use the subsystem's shared buffer (<code class="inline-code">Subsystem.Defer()</code>) — always use <code class="inline-code">Context.Defer()</code> instead, otherwise you break the processor's ordering guarantees. Blueprint <code class="inline-code">bDeferred</code> nodes used outside processors are safe.
+
+#319	Field Guide: Official Mass API or MassAPI?
+
+#320	CASE STUDY
+
+#321	The selection rules below stand on their own — but they are backed by a source audit of a large production project (MassBattle, a 100k-agent battle system and the original host of this plugin), used here purely as a case study. The headline finding: that project never bypasses MassAPI to touch FMassEntityManager directly (0 raw EntityManager-> calls), yet its hottest loops still run on native engine APIs. The two layers are complements, not competitors:
+
+#322	Real Call-Site Statistics
+
+#323	Grep counts across the case project's Source/MassBattle (*.cpp / *.h):
+
+#324	Call Site
+
+#325	Layer
+
+#326	Count
+
+#327	Where It Appears
+
+#328	Every structural write inside processors
+
+#329	Cross-entity tag checks
+
+#330	Cross-entity data access by handle
+
+#331	In-chunk batch read/write inside loops
+
+#332	High-frequency state bits
+
+#333	Deferred fragment additions
+
+#334	FParallelGatherer collection in parallel loops
+
+#335	Entity creation from subsystems
+
+#336	Ad-hoc per-entity decisions
+
+#337	Game-thread same-frame flush
+
+#338	Query declaration in every processor's ConfigureQueries
+
+#339	Destruction at deterministic points
+
+#340	Never — everything goes through the subsystem
+
+#341	The Selection Rules
+
+#342	Scenario
+
+#343	Use
+
+#344	Why (from the source)
+
+#345	Batch iteration over a chunk
+
+#346	Contiguous SOA memory is the fastest possible access; per-entity lookups cannot compete (290 view sites)
+
+#347	Structural writes inside processors
+
+#348	The framework flushes processor buffers in dependency order — ordering guarantees you must not bypass (1033 sites)
+
+#349	Query execution
+
+#350	Engine-scheduled chunk iteration, optionally parallel
+
+#351	Query declaration
+
+#352	Compile-time access checking with fluent syntax; the product is still a native FMassEntityQuery — best of both (15 registration sites)
+
+#353	Cross-entity access by handle
+
+#354	Context views only cover the CURRENT chunk; following a handle stored in a fragment (e.g. Slow.SlowTarget) can only go through the subsystem (793 + 561 sites)
+
+#355	Entity lifecycle orchestration
+
+#356	Single unified entry from subsystems; batch immediate BuildEntities beats N deferred calls (comment in AgentSubsystem.cpp)
+
+#357	Ad-hoc single-entity query test
+
+#358	Damage-overlap checks, trace-result filtering, squadmate-target validation, Blueprint-resolved queries (24 sites)
+
+#359	High-frequency state flipping
+
+#360	No archetype migration, atomic spinlock, parallel-safe (559 sites)
+
+#361	Collecting results from parallel loops
+
+#362	TLS slot buffers — lock-free after first touch; destruction / loot queues Merge() on the game thread (283 sites)
+
+#363	Queuing outside processors
+
+#364	Subsystems on the game thread queue into the shared buffer and flush for same-frame effect (20 sites)
+
+#365	Anything Blueprint-visible
+
+#366	The only Blueprint-facing surface; BP-facing helpers in 4 files
+
+#367	The one-sentence rule:
+
+#368	If the execution context already owns the data (chunk views) or the ordering (processor Defer), stay official; the moment a raw entity handle is all you have — cross-entity reads, lifecycle orchestration, ad-hoc matching, parallel gathering — go MassAPI.
+
+#369	Idiom 1 · The Standard Processor Shape
+
+#370	In the case project every processor follows the same skeleton (from its DebuffMonoProcessor, renamed for clarity): declaration goes through FEntityQueryBuilder, execution guards the subsystem, the chunk loop uses native views, and cross-entity hops use MA.*:
+
+#371	DestructionQueue is an FParallelGatherer<FDestructionData> member (a MassAPI type): destruction never happens inline in the loop — workers enqueue lock-free, the game thread applies after Merge().
+
+#372	Worth copying: the case project wraps ForEachEntityChunk in a compile-time per-processor serial/parallel toggle plus a global ForceAllSingleThread switch — a free performance-regression bisection tool.
+
+#373	Idiom 2 · Three-Phase Batch Spawning
+
+#374	The case project's AgentSubsystem spawns thousands of agents per tick in three phases (comments quoted from source):
+
+#375	 spawns thousands of agents per tick in three phases (comments quoted from source):
+
+#376	Phase
+
+#377	API Used
+
+#378	Source Comment
+
+#379	① Parallel initial values
+
+#380	Anim start frames etc. computed on worker threads
+
+#381	② Batch entity creation
+
+#382	"This is more efficient than N individual BuildEntityDefer calls" — immediate batch creation
+
+#383	③ Parallel per-instance writes
+
+#384	"Thread-safe because each iteration operates on a different entity"
+
+#385	Idiom 3 · Parallel-Safety Guards
+
+#386	Quoted from MassBattleNetworkProcessor.cpp:
+
+#387	"Cross-entity handles must pass IsValid / HasFragment / IsSet guards first, otherwise worker-thread MA calls write out of bounds."
+
+#388	In other words: MassAPI cross-entity access is parallel-capable, but the guard must come from you — validate the handle before following it on a worker thread. On the game thread (the spawn pattern below) no extra guard is needed:
+
+#389	Decision Cheat-Sheet
+
+#390	Stay on the official API when…
+
+#391	• Iterating what the query already selected → chunk Fragment Views<br>• Any structural write inside a processor → Context.Defer()<br>• Running / scheduling queries → native ForEachEntityChunk (± Parallel)<br>• Anything the execution context already owns
+
+#392	Go through MassAPI when…
+
+#393	• You only hold a handle: cross-entity reads / checks<br>• Spawning / destroying from subsystems or gameplay code<br>• Declaring queries (builder sugar, compile-time checks)<br>• Ad-hoc single-entity MatchQuery decisions<br>• High-frequency state bits (flags)<br>• Gathering results from parallel loops<br>• Anything exposed to Blueprint
+
+#394	Blueprint Function Library Reference
+
+#395	All public functions of UMassAPIFuncLib (deprecated ones excluded). The search box filters by function name, description or keywords — click a card to expand its Blueprint node preview, signature and parameter table. Tag legend:
+
+#396	— all public functions (deprecated ones excluded). The search box filters by function name / description / keywords; click a card to expand the <b>Blueprint node preview</b>, signature and parameter table. Tag legend:
+
+#397	DEFERRED
+
+#398	Pin colors (UE conventions):
+
+#399	struct (Handle / Template)
+
+#400	type ref (FragmentType / TagType)
+
+#401	All
+
+#402	Entity
+
+#403	Query
+
+#404	Composition
+
+#405	Flag
+
+#406	Template
+
+#407	Math
+
+#408	Misc
+
+#409	Expand All
+
+#410	Collapse All
+
+#411	No matching functions — try another keyword
+
+#412	Editor Nodes (MassAPIUncooked)
+
+#413	These nodes exist only in the editor (UncookedOnly module) and expand into function-library calls at compile time. They are what makes Blueprint pleasant — wildcard pins, member-level writes and expanded loops all live here:
+
+#414	Smart editor nodes carry dedicated title colors in the editor (by operation type) — the node previews below and in the API reference use exactly those colors:
+
+#415	Iterates world entities matching a query. Compiles into a three-step cursor: BeginEntityForEach (entity list stored on the subsystem, returns a cursor ID) → AdvanceEntityForEach (yields Element / Index per step, returns false and self-cleans when done). Cursors live in a subsystem map, so nesting works. For Each Entity Handle is the array version:
+
+#416	Usage boundary:
+
+#417	ForEach is for ONE-SHOT, event-driven logic — triggers, batch checks, debug and editor utilities. It is not a vehicle for tick iteration: the loop body is Blueprint bytecode and cannot compare with a C++ processor. Use it to prototype a tick loop if you must, then move the settled logic into a processor (see Section 02 for the division of labor).
+
+#418	Node Inventory
+
+#419	Node
+
+#420	Category
+
+#421	Wildcard write; DataSource adapts to entity / template / arrays; bSetMember for recursive member-level writes (interactive demo in Section 04)
+
+#422	Wildcard read with bSuccess output
+
+#423	Existence check (incl. shared / const-shared)
+
+#424	Fragment removal, deferrable
+
+#425	Tag trio, entity & template variants
+
+#426	Enum-bit flag operations
+
+#427	Flag operations via the registry name
+
+#428	Flag-name literal with a dropdown of registry entries
+
+#429	Query-driven expanded loop (above)
+
+#430	Handle-array traversal, cursor iteration over a copy
+
+#431	Pin customization:
+
+#432	MassAPIPinFactory registers the dedicated Slate widget SGraphPinMassAPI for wildcard struct pins; MassBattleFlagPropertyCustomization styles flag properties in the editor.
+
+#433	C++ Subsystem — UMassAPISubsystem
+
+#434	A world subsystem (UMassTickableSubsystemBase) whose Tick flushes the shared command buffer each frame. Obtain it via UMassAPISubsystem::GetRef() / GetPtr(WorldContext). Main methods grouped by function (template overloads merged):
+
+#435	Access & Infrastructure
+
+#436	Static subsystem access by reference / pointer
+
+#437	Lazily fetches FMassEntityManager (const-safe)
+
+#438	Shared command buffer — OUTSIDE processors only
+
+#439	Shared buffer TSharedPtr
+
+#440	Flushes the shared buffer to the entity manager (FlushTickCommands is the legacy alias)
+
+#441	Entity Build / Destroy
+
+#442	Variadic single-entity build: Tag / Fragment / Shared / ConstShared auto-dispatched
+
+#443	Batch build — archetype first, then BatchCreate, initial values applied in bulk
+
+#444	Template-driven builds
+
+#445	Deferred: handles reserved at once; all fragments + tags merge into ONE atomic create command
+
+#446	Reserves a handle without creating data (entity stays inactive)
+
+#447	Immediate / deferred destruction
+
+#448	Query Matching (Hot Paths)
+
+#449	Full match = Composition(All/Any/None) ∧ Flags; checks activity and archetype validity first
+
+#450	Composition only (static — archetype-level result shared by entities)
+
+#451	Flags only; passes outright when no flag conditions; missing fragment counts as zero
+
+#452	Full per-entity check reused by spatial-gather hot loops (skips redundant IsValid)
+
+#453	Composition containment primitives
+
+#454	Composition Read/Write (Entities)
+
+#455	Existence checks; each has a <T> template version and a UScriptStruct* reflection version, routed through archetype composition bit sets
+
+#456	Value copy / nullable pointer / asserting reference
+
+#457	Add tag: immediate / Context-deferred / CmdBuf-deferred overloads
+
+#458	Add fragment (with initial value overloads; existing → warn + ignore, value untouched)
+
+#459	Deduplicated via GetOrCreate before attaching
+
+#460	Remove each kind (shared versions also triple-overloaded)
+
+#461	Deferred atomic tag swap (state-machine workhorse)
+
+#462	Template Data Operations (static)
+
+#463	In-template existence checks
+
+#464	In-template value access (Ptr versions nullable)
+
+#465	Overwrite if present, add if absent
+
+#466	Copy-on-write template rebuild, replacing the target type via GetOrCreate dedup
+
+#467	Append (no-op if present)
+
+#468	Copy-on-write exclusion
+
+#469	Variadic merge of Tags / Fragments (shared fragments need the EntityManager — dedicated methods)
+
+#470	Deep copy
+
+#471	Pull spawn-time params cached from templates
+
+#472	Full template rebuild replacing one const-shared fragment (e.g. baking ScaleMult into RenderShared.Transform)
+
+#473	Flag Operations
+
+#474	Read the raw 64-bit masks (low / high)
+
+#475	Enum-bit ops; Set warns and fails when the fragment is missing
+
+#476	Deferred: enqueued as an FMassDeferredSetCommand lambda, validity-checked on landing
+
+#477	By-name overloads resolved through UMassAPIFlagSettings::ResolveFlag
+
+#478	FEntityFlagFragment Native Interface (Parallel-Safe)
+
+#479	Core Types Quick Reference
+
+#480	Module
+
+#481	Role
+
+#482	FMassEntityHandle Blueprint wrapper {Index, Serial}, implicit interop
+
+#483	128-bit dynamic flag fragment; dual int64 + atomic spinlock
+
+#484	Six-list query; composition descriptors + flag bitmasks with lazy, self-healing caches
+
+#485	Native-query fluent builder; MARO / MARW access tags, compile-time checked
+
+#486	Editor-layer template: FInstancedStruct arrays + flag array
+
+#487	Runtime template handle: TSharedPtr<FMassEntityTemplateData>
+
+#488	uint8 enum Flag0–Flag127 (MAX counter hidden)
+
+#489	Developer settings: FName→bit registry (Config=MassAPI)
+
+#490	Lock-free parallel gatherer (see Appendix A)
+
+#491	Deferred-completion delegate, single FEntityHandle param
+
+#492	Editor-node DataSource pin type-inference enum
+
+#493	Legacy functions are all kept under the MassAPI|ZDeprecated category with DeprecatedFunction markers, so old Blueprints show migration hints. Principal mappings:
+
+#494	Old Node
+
+#495	→ New Node
+
+#496	Unified into the <code>*Fragment_Entity_Unified</code> / <code>*Fragment_Template_Unified</code> triple (wildcard auto-dispatch)
+
+#497	Appendix A · FParallelGatherer
+
+#498	A lock-free parallel gatherer for aggregating results from ParallelForEachEntityChunk-style loops. Each thread claims a private buffer slot via thread_local caching — after the first touch per thread per tick it is zero-lock, zero-atomic. Design highlights:
+
+#499	64 inline fixed slots form the hot-path table that never relocates; machines exceeding it (dual-socket workstations) lazily build a hardware-sized overflow table — no crash, hot path unchanged;
+
+#500	A globally unique per-instance InstanceId serves as the TLS key, defeating the Generation=0 collision when a new instance lands at a recycled address;
+
+#501	Merge() concatenates in slot-allocation order; lockstep consumers post-sort by (Category, UniqueID) so determinism never depends on slot assignment;
+
+#502	Unused slots cost nothing: allocation follows actually-arriving threads, and Merge / Reset only loop to the used count.
+
+#503	Appendix B · Engine Compatibility
+
+#504	MassAPIVersion.h smooths over the Mass API breaks across three engine versions with centralized macros:
+
+#505	UE 5.6 (baseline)
+
+#506	Bit-set direct member access<br><code>Comp.Fragments / Comp.Tags</code><br>Plugin targets engine 5.6
+
+#507	Accessor methods GetFragments() etc.; TMassFragmentTraits arrives — non-trivially-copyable fragments must opt in explicitly (FlagFragment ships it)
+
+#508	Unified FMassElementBitSet: GetElementsBitSet().Get<…>(), Contains moves onto the descriptor; a single bit-AND covers every element kind
+
+#509	Business code only uses the macros — <code class="inline-code">CONTAINS_FRAGMENT</code>, <code class="inline-code">BIT_SET_ADD</code>, <code class="inline-code">HAS_ALL_COMPOSITION</code>, <code class="inline-code">TEMPLATE_ADD_TAG</code>, <code class="inline-code">BIT_SET_INTERSECT_COMPOSITION</code>, <code class="inline-code">MASS_FRAGMENT_ACCEPT_NOT_TRIVIALLY_COPYABLE</code>, etc. — and needs no changes when switching engine versions:
+
+#510	Break Audit — What Actually Changed Underneath
+
+#511	Every row below was verified line-by-line against local engine sources (UE 5.6 / 5.7 / 5.8). Direct engine calls would break compile — or worse, silently break semantics — at each step:
+
+#512	What Broke
+
+#513	Your Code via MassAPI
+
+#514	Composition fragment bit set
+
+#515	public member<br><code>FMassFragmentBitSet Fragments;</code><br>(MassEntityTypes.h:205)
+
+#516	accessor methods<br><code>GetFragments()</code> const + mutable<br>(MassEntityTypes.h:235 / 241)
+
+#517	unified <code>GetElementsBitSet()</code> / FMassElementBitSet (MassEntityTypes.h:149); per-type access deprecated
+
+#518	identical on all three versions
+
+#519	TStructTypeBitSet::Contains
+
+#520	<code>bool Contains(const FUStructType&)</code><br>(StructTypeBitSet.h:558)
+
+#521	same signature<br>(StructTypeBitSet.h:571)
+
+#522	new <code>bool Contains(TNotNull<const TUStructType*>)</code>; the OLD overload still compiles but returns <b>void</b> (StructTypeBitSet.h:719 / 736) — legacy code silently loses the result
+
+#523	Non-trivially-copyable fragments
+
+#524	no constraint
+
+#525	TMassFragmentTraits opt-in declaration required (atomic members = not trivially copyable)
+
+#526	same
+
+#527	The Four Stability Layers
+
+#528	Compile-Time Macro Layer
+
+#529	MassAPIVersion.h absorbs every break above at a single point — all version branches live inside the macros, never in business code.
+
+#530	Subsystem Choke Point
+
+#531	Engine-manager acquisition and lazy caching stay inside UMassAPISubsystem. Evidence: the Section 10 case project has 0 raw EntityManager-> calls; its 250 subsystem references never changed across engine versions.
+
+#532	Owned-Type Layer
+
+#533	FEntityHandle, FEntityQuery, FEntityTemplate and EEntityFlags are plugin-defined types — the engine cannot change their shape; FEntityQuery's config-signature cache even absorbs arbitrary Blueprint-side edits.
+
+#534	Blueprint Layer
+
+#535	Legacy nodes are deprecated, never deleted (DeprecatedFunction + migration messages); .uplugin CoreRedirects absorb class moves — existing Blueprint graphs keep working.
+
+#536	Two honest boundaries:
+
+#537	① The macro matrix currently covers 5.6 – 5.8+; a future engine break requires updating one macro inside MassAPI itself — which is the design intent: churn converges to a single point while business code stays untouched. ② The stable surface is the ECS scope MassAPI covers, not a wrapper over all of Mass — chunk views and processor scheduling remain direct official APIs by the Section 10 rules, because those were never unstable in the first place.
+
+#538	Appendix C · Best Practices
+
+#539	High-frequency state belongs in flags
+
+#540	Stun, burn and other states that may flip every frame should use flags + flag query conditions, avoiding archetype-migration storms. Register flag names — never raw Flag37.
+
+#541	Defer-only inside iteration
+
+#542	Every write inside processors / ForEach loops goes through <code>bDeferred</code> or <code>Context.Defer()</code>; reads may happen in place.
+
+#543	Count, don't fetch arrays
+
+#544	Production logic uses <code>Get Num Matching Entities</code> and the ForEach node; <code>Get Matching Entities</code> is for prototyping only.
+
+#545	Validate handles before use
+
+#546	<code>IsValid</code> before using handles held across frames or passed in externally; on worker threads, guard cross-entity handles first (see Section 10, Idiom 3); prefer the snapshot → template → build chain for cloning.
+
+#547	No shared buffer inside processors
+
+#548	<code>Subsystem.Defer()</code> is for outside processors only; inside them always <code>Context.Defer()</code>, or the execution-order guarantee breaks.
+
+#549	Don't rely on AddFragment to change values
+
+#550	<code>AddFragment</code> on an existing fragment only warns and ignores — value changes must go through the Set path (overwrite semantics).
+
+#551	More resources:
+
+#552	The author's Fab page and the Discord community are at the bottom of the sidebar; the showcase Blueprint BP_MassAPIFnLibShowcase ships with the plugin content. Press
+
+#553	to focus the API search box above.
+
+#554	MassAPI Documentation — Standalone Open-Source Plugin · Leroy, Ember
+
+#555	Generated from plugin sources · 2026-08 · 12 languages (EN · 中文 · 繁體 · FR · ES · RU · AR · JA · KO · DE · VI · TR)

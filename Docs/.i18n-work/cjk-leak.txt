@@ -1,0 +1,756 @@
+MassAPI 文档 — 独立开源插件
+独立插件 · 开源
+开始
+模块概览
+为何需要 MassAPI
+快速开始
+核心概念
+组合式实体模型
+实体句柄
+模板与快照
+实体查询
+旗标系统
+延迟执行
+实战指南
+官方 API 还是 MassAPI
+新增
+API 参考
+蓝图函数库
+编辑器节点
+C++ 子系统
+核心类型
+弃用迁移
+附录
+并行收集器
+引擎兼容性
+最佳实践
+作者 Fab
+◈ 独立开源插件 · MassEntity 的蓝图与 C++ 加速层
+为
+而生的
+高性能实体 API 层
+MassAPI 在 UE MassEntity 框架之上提供一层蓝图友好的封装：组合式实体构建、统一片段读写、
+All / Any / None 查询、128 位动态旗标、模板快照与延迟命令缓冲区 ——
+让十万级实体在蓝图与 C++ 中同样触手可及。
+快速开始
+实战选型指南
+浏览蓝图 API
+插件
+独立 · 开源
+引擎
+模块
+平台
+模块概览
+MassAPI 是一个
+独立开源插件
+（可单独分发，加载阶段为
+），供任意游戏或插件依赖。它向下直接对接引擎的
+，向上同时暴露
+蓝图函数库
+（配合自定义 K2 节点）与
+C++ 模板化子系统
+两套接口，并通过集中式版本宏同时支持 UE 5.6、5.7 与 5.8+ 的 Mass API 差异。
+蓝图函数库
+— 实体构建 / 销毁、组合读写、查询统计、模板快照、数学转换，全部带中英双语文档与搜索关键字。
+核心子系统
+— 持有共享命令缓冲区、查询匹配热路径、可变参数实体构建与全套模板 / 旗标操作。
+编辑器节点
+模块提供 wildcard 引脚的 Get / Set Fragment 节点、Tag / Flag 操作节点与 For
+128 位旗标
+用两个 int64 位掩码存放动态状态，原子自旋锁线程安全，增删旗标不会引发原型 (Archetype) 迁移。
+组合 + 旗标查询
+以 All / Any / None 三列表匹配组合，另有独立的旗标位掩码条件；内置 FNV-1a 配置签名缓存，蓝图直
+延迟命令缓冲
+所有写操作均支持
+：蓝图经共享命令缓冲区排队，处理器内经
+排队；句柄立即预留，刷新时原子生效。
+模块依赖关系
+复制
+(独立插件 / standalone plugin — 本文档 / this doc)
+│     ├── UMassAPISubsystem    核心子系统 / shared cmd buffer
+│     ├── UMassAPIFuncLib      蓝图函数库 / BP library (~60 nodes
+│     ├── UMassAPIFlagSettings FName 旗标注册表 / flag registry
+└── 依赖 / depends on:  MassEntity (engine) · CoreUObject
+仅供依赖 / consumed by: YourGame, 任意插件 / any plugin…
+定位：
+MassAPI 不改变 MassEntity 的数据布局 —— 它是纯粹的「加速带」。你在 C++ 中仍可混用原生
+API；MassAPI 提供的所有句柄可与
+无损互转。
+一个大型生产项目如何在实践中混合两套 API，见第 10 节的案例研究。
+为何需要 MassAPI
+引擎的 MassEntity 框架强大，但它的世界假设是「纯 C++、处理器中心」：蓝图完全没有入口；游戏线程零散访问要
+① 蓝图门面
+MassEntity 唯一的蓝图门面：约 60 个函数库节点、wildcard K2 节点、展开式 ForEach 循环
+② 语法糖衣
+官方的多步仪式（模板数据 → 共享片段去重 → 建原型 → 批量创建 → 写回初值）坍缩成一次可变参数调用；查询声明坍缩
+③ 能力补位
+官方框架根本没有的东西：免迁移动态旗标、单实体临时判定、实体快照、游戏线程延迟命令+回调、无锁并行收集、引擎版本隔离。
+设计定位：谁构建，谁操纵
+不是
+用来纯蓝图开发 Mass 系统的工具。预期的分工是：
+C++ 程序员构建 Mass 系统
+（处理器、片段、查询、热循环），
+非 coder 在编辑器里用节点操纵这套系统
+—— 调试、验证、拼玩法反应、做工具。插件自己的 tooltip 一以贯之地声明了这一点（"Faster than th
+任务
+合适载体
+说明
+构建 Mass 系统：处理器、片段、查询、tick 级热循环
+程序员的领地 —— 第 10 节选型规则
+事件驱动、一次性执行的逻辑：按钮触发生成一批实体、快照检查、编辑器工具、查询验证
+含 ForEach 节点
+✓ ForEach 节点的设计用途
+tick 级遍历海量实体
+蓝图 ForEach 技术上能写出类似 processor 的东西，但循环体是蓝图字节码，与 C++ 效率没法比 —— 
+语法大幅变短的部分
+这些事用官方 API 都能做 —— MassAPI 只是去掉仪式感。行数对照来自 MassAPISubsystem.cp
+任务
+官方路径
+带初值批量生成
+六步：模板数据 → 共享片段去重 → 建原型 → 批量创建 → 收集实体组 → 写回初值
+1 次可变参数调用
+声明处理器查询
+每片段一条 AddRequirement（各带 Access + Presence 两个枚举），标签还要单独 AddTa
+1 条链
+按句柄跨实体读
+先拿 EntityManager → 构造 FMassEntityView → GetFragmentData
+1 次调用，守卫内置
+延迟生成（原子）
+先 Reserve 句柄，再逐片段/标签手工拼 PushCommand
+1 次调用 = 1 条原子命令
+改模板片段值
+自己扫描 GetInitialFragmentValues，自己处理存在与否
+存在即覆盖，一次到位
+蓝图侧的一切
+做不到 —— 官方没有蓝图 API
+节点 + wildcard 引脚
+例 A —— 生成 1000 个敌人（六步仪式 → 一次调用）
+官方原生（包装替你做的事）
+复制
+// 官方原生路径 —— MassAPISubsystem::BuildEntities 内部逐行执行的就是这些:
+/* ① 组模板 */
+/* ② 共享片段去重 */
+/* ③ 建原型 ④ 批量创建 */
+/* ⑤ 收集实体组 */
+/* ⑥ 写回初值 */
+// MassAPI —— 同一件事:
+// Tag/Fragment/Shared 混排自动分派
+例 B —— 声明查询（逐片段双枚举 → 一条链）
+官方原生
+MassAPI 构建器
+复制
+// 官方原生 —— 每个片段一条语句, 各带 Access + Presence 两个枚举:
+// MassAPI —— 按读写分组打包, 编译期检查 ConstShared+ReadWrite 误配:
+// Tag — 无需枚举 / no enums needed
+// ReadWrite 一组 / one group
+// ReadOnly 一组 / one group
+官方缺失、由 MassAPI 补足的能力
+这些不是写多长的问题 —— 官方根本没有对应能力：
+能力
+官方现状
+MassAPI 补足
+蓝图访问
+无 —— MassEntity 没有任何蓝图 API
+函数库 + K2 wildcard 节点 + ForEach + 蓝图可编辑的 FEntityQuery
+免迁移状态位
+只有 Tag —— 每翻转一次就迁移原型
+FEntityFlagFragment：一个片段里 128 位，原子自旋锁，查询支持旗标列表
+单实体临时判定
+查询绑定处理器、按块迭代 —— 没有一次性的单实体检查（引擎 API 审计详见第 07 节）
+MatchQuery：组合 + 旗标一次判定（伤害重叠、trace 过滤）
+实体快照 / 克隆
+模板只能用于构建 —— 无法把活实体读回来
+MakeTemplateDataFromEntity 让「实体 ↔ 可编辑模板」无损往返
+游戏线程延迟操作
+命令缓冲区属于处理器相位
+子系统共享缓冲 + Flush 节点 + OnFinished 委托，每个操作都有 bDeferred
+并行结果收集
+自己搭同步
+FParallelGatherer：TLS 槽位无锁，超线程数自动扩容
+引擎版本隔离
+5.6 → 5.7 → 5.8 三次断裂（位集统一、访问器改名；断裂实录详见第 17 节）
+MassAPIVersion.h 宏 —— 业务代码跨版本零修改
+设计者友好的旗标命名
+项目设置里的 FName → 位注册表 + 下拉字面量节点 + 按名查询
+原子延迟生成
+Reserve + 逐片段拼 PushCommand
+BuildEntityDefer 把全部片段 + 标签合并为一条创建命令
+不重复造轮子：
+官方已经做得好的 —— 块迭代、处理器调度、Context.Defer() 的顺序保证 —— MassAPI 原样转发、
+快速开始
+蓝图：三步生成一千个实体
+① 组模板
+放一个
+变量，在 Details 里加 Tags、Fragments 与初始 Flags；
+② 转数据
+用
+（或自动转换节点
+）编译为运行时数据；
+③ 批量构建
+调
+，填入数量，勾选
+即可同帧安全排队。
+Blueprint 流程
+C++ 等价代码
+复制
+// 蓝图节点连线（右键搜索节点名） / Blueprint wiring (right-click → search 
+// 句柄立即返回, 实体刷新时创建 / handles return at once, entities build 
+// 可选: 让排队操作当帧生效 / optional: apply queued ops this frame
+// 逐个处理生成结果 —— 展开式循环节点 / per-entity processing — expanded lo
+// 可变参数式构建: Tag / Fragment / SharedFragment 混排, 自动分派
+// → Tag 位集 / tag bit set
+// → 每实体片段初值 / per-entity initial value
+// → 去重后的共享片段 / deduplicated shared fragment
+C++：Build.cs 与模块启用
+复制
+// 引擎 Mass 框架 / engine Mass framework
+// ← 加入即可 / add this
+; 启用独立 MassAPI 插件 / Enable the standalone MassAPI plugin
+展示工程：
+插件内容附带展示蓝图
+，演示了函数库中几乎每个节点的用法，可作为蓝图接线速查。
+组合式实体模型
+Mass 实体是「标签 + 数据片段」的组合。相同组合的实体落入同一
+原型 (Archetype)
+，按块 (Chunk) 紧凑存储。MassAPI 沿用引擎的五种成分，并统一封装了它们的读写路径：
+成分
+基类
+语义
+典型用途
+每实体私有数据
+血量、位置、速度
+零数据标记
+同值实体共享一份可变数据
+队伍配置、渲染参数
+共享且不可变
+常量系数表
+每块一份数据
+块级累加器
+MassAPI 扩展：128 位动态旗标
+运行时状态切换，免原型迁移
+关键差异：
+增删 Tag / Fragment 会改变实体组合 → 实体在原型之间
+迁移
+（有开销）。而
+只是普通片段里的两个 int64，Set / Clear 旗标
+不触发迁移
+—— 高频状态切换请优先用旗标。
+统一读写节点（wildcard 引脚）
+编辑器节点
+的数据引脚是通配结构体：连接什么类型，节点就自动按 Fragment / SharedFragment / ConstS
+(实体 / 模板 / 数组)
+(通配)
+该节点还支持
+成员级写入
+：勾选节点属性
+后，引脚切换为
+成员选择器，可直接写「嵌套结构体的某个深层字段」而不必整包 Set。试试下面的交互演示：
+FAgentStats · 成员路径（可多选）：
+未勾选 —— 整包写入：
+InFragment 是通配结构体引脚：必须连接完整片段（改一个字段也得整包重建）。不勾选时的等效链路是 Get Fra
+已勾选 —— 成员级写入：
+wildcard 引脚消失，替换为按成员路径命名的输入引脚（FStructRecursiveMemberReferenc
+同一个节点的另一个自适应轴：DataSource 引脚连什么，节点就变成什么版本（类型推断来自
+）。试试：
+点击数据源，接入 DataSource：
+已连接 EntityHandle —— 实体版本：
+写活实体；支持延迟排队（bDeferred + OnFinished 完成回调），输出 bSuccess 回执。编译为 
+已连接 TemplateData —— 模板版本：
+原地修改模板（UPARAM ref），不经命令缓冲 —— 因此 bDeferred / OnFinished / bSu
+实体句柄 FEntityHandle
+是引擎
+的蓝图化包装：
+定位槽位，
+代数计数防止句柄复用误判。C++ 侧提供隐式转换运算符，与原生句柄零成本互转。
+复制
+// 槽位索引 (0 = 无效) / slot index (0 = invalid)
+// 代数编号, 防复用碰撞 / generation, defeats reuse
+// ← 隐式互转 / implicit interop
+蓝图检查句柄有效且实体存活（已构建 + 未销毁）；
+紧凑比较节点，同时比较 Index 与 Serial；
+句柄
+只是弱引用
+：实体被销毁后句柄不自动置空，使用前务必 IsValid；
+延迟构建时句柄
+立即预留
+（Reserve），因此可在实体真正创建前就安全传递。
+模板与快照
+模板系统分两层：
+是编辑器友好层
+（FInstancedStruct 数组，可编辑初值）；
+是运行时句柄层
+（共享指针指向原生
+两者可往返转换：
+复制
+FEntityTemplate 可编辑属性
+属性
+类型
+说明
+标签列表，基类限定 FMassTag
+片段 + 初始值，基类限定 FMassFragment
+可变共享片段，基类限定 FMassSharedFragment
+常量共享片段，基类限定 FMassConstSharedFragment
+初始旗标，编译时打包进 FEntityFlagFragment
+快照往返兼容：
+把实体上的 FEntityFlagFragment 拆解回
+数组，因此
+实体 → 模板 → 实体
+的克隆链路无损（标签、片段现值、共享/常量共享片段全部捕获）。批量版本会跳过无效实体并记警告，结果数组可能短于输入。
+实体查询 FEntityQuery
+一个查询 = 六个数组。组合三列表（元素为 UScriptStruct，自动识别 Tag / Fragment / Sh
+列表
+语义
+空列表时
+必须
+全部
+拥有（AND）
+通过
+至少
+其一
+通过
+一个都不能
+有（NOT）
+通过
+旗标全置位（按名解析）
+通过（跳过旗标检查）
+至少一位置位
+通过
+全部未置位
+通过
+自动缓存重建：
+蓝图会直接修改这六个数组（蓝图无法调用
+）。查询在每次访问时用 FNV-1a 折叠六个数组算出
+配置签名
+，签名变化 ⇒ 全部惰性缓存自动标脏重建。用户零操作，缓存永不过期也永不失效。
+C++ 流式构建器 FEntityQueryBuilder
+在处理器的
+里以链式语法配置原生查询；
+两个编译期标签声明只读 / 读写，常量共享片段误配 ReadWrite 会
+直接编译报错
+复制
+// Tag — access ignored / 读写声明被忽略
+查询入口对比
+入口
+适用
+注意
+计数
+开销最小，正式逻辑首选
+逐实体处理
+游标式展开，支持嵌套
+单实体判定
+纯函数
+数组二分
+无效实体归入不匹配组
+取全量数组
+⚠ 大世界会拉出巨型数组，仅原型期使用
+为何「单实体判定」只能来自 MassAPI
+我们逐行核对了 UE 5.6 / 5.7 / 5.8 的引擎源码：
+的公开 API 面上没有任何针对单个实体的匹配入口。最接近的官方 API 及其局限：
+官方 API
+实际作用
+为何不能回答「这个实体匹配吗」
+按匹配原型累加实体数 —— 引擎注释原文："the number of entities this given quer
+只给总数、按原型聚合 —— 无法定位到单个实体
+原型级组合匹配扩展点
+输入是组合描述符，不是实体句柄
+按需求找出满足的原型
+同样是原型级
+迭代执行
+为判定一个实体跑整轮迭代，开销荒谬
+官方路径下想判定单实体只能自己拼：取
+位集、手工做 HasAll / HasAny 比较、处理共享片段值、外加活性检查 —— 这正是 MassAPI 的
+内部逐行在做的事（
+版本宏为此存在）：
+官方原生 —— 自己拼
+复制
+// 官方原生 —— 判定一个实体是否满足条件, 全部手工:
+// ① 位集比较
+// ② 共享片段值比较、③ 版本适配(5.6 成员/5.7 访问器/5.8 统一位集)…自己写
+// ④ 想要「旗标」维度的条件? 官方没有这个概念
+// MassAPI —— 组合 + 旗标, 一次调用, 三引擎版本同码:
+// 蓝图: Match Entity Query 节点 (官方查询结构对 BP 完全不可见)
+// 空间收集热循环专用变体 —— 省略重复 IsValid (见第 10 节):
+在「有入口」之上还有三样：">不止是「有这个入口」：
+① 旗标维度（官方框架没有这个概念）；② 蓝图节点 Match Entity Query / Match Entitie
+旗标系统
+提供 128 个位（Flag0 … Flag127）：0–63 落在 Flags（低 int64），64–127 落在 
+交互演示：位掩码是怎么排布的
+点击任意位格切换旗标，观察低 / 高位掩码与十六进制值的变化：
+Flags（低 64 位 · 0–63）
+FlagsHigh（高 64 位 · 64–127）
+当前掩码
+随机 8 位
+清空
+按名使用旗标（推荐）
+直接引用
+可读性极差。MassAPI 在
+项目设置 → 插件 → MassAPI Flags
+提供一张注册表（存储于 Config/DefaultMassAPI.ini，初始为空，由你或集成插件填充）。之后蓝图里全
+填写注册表的两种方式：
+编辑器项目设置
+（项目设置 → 插件 → MassAPI Flags）—— 对人最方便：界面里添加条目，编辑器自动写入 DefaultM
+直接改 INI
+（见下方第一个标签页）—— 同样有效，而且天然适合 agent 工具 / 自动化 / 版本比对的纯文本操作。
+复制
+; Config/DefaultMassAPI.ini — 旗标名到位位置的映射 / flag-name → bit-p
+// 蓝图节点（Make Literal FlagName 提供下拉） / BP nodes (Make Literal
+// 查询条件里同样按名: FEntityQuery.AllFlagsList = ["IsStunned"] / qu
+// 子系统快捷方法 (FName 重载自动解析注册表) / subsystem shortcuts (FName ov
+// 片段上的线程安全原生接口 / thread-safe native interface on the fragme
+前提条件：
+旗标操作要求实体（或模板）
+携带 FEntityFlagFragment
+。用实体模板构建时，在 Flags 数组里至少放一个旗标（或直接添加该片段）即可自动带上；缺片段时 Set / Clea
+延迟执行与命令缓冲区
+所有写操作（构建 / 销毁 / 组合修改 / 旗标）都有
+参数。延迟模式下命令进入缓冲区排队，
+句柄立即预留
+、刷新时原子生效 —— 因此返回的句柄可以马上传递使用。这与 Mass 处理器的执行模型对齐：迭代中不改动数据布局，改动
+场景
+缓冲区
+刷新方式
+蓝图 / 游戏线程（处理器外）
+共享命令缓冲区
+蓝图节点
+；或等子系统 Tick 自动刷新
+Mass 处理器内部
+处理器级缓冲区
+框架在处理器组结束处统一刷新
+C++ 自持缓冲区
+直接传入
+手动
+警告：
+处理器上下文内
+不要
+使用子系统的共享缓冲区（
+），请一律改用
+—— 否则会破坏处理器的执行顺序保证。蓝图侧的
+节点在处理器外使用是安全的。
+复制
+// 完成回调: 立即模式当帧触发; 延迟模式在刷新落地后触发 (批量节点每实体各触发一次)
+// 单参数委托: FEntityHandle / single-param delegate
+// 蓝图同款流程的 C++ 形态 / C++ form of the Blueprint flow:
+// 需要当帧生效时 / when same-frame effect is needed
+实战选型指南：官方 Mass API 还是 MassAPI？
+生产案例研究
+本节的选型规则独立成立 —— 证据来自对一个大型生产项目的源码审计（MassBattle，十万级实体战斗系统、本插件的初
+该项目从不绕过 MassAPI 直接操作 FMassEntityManager（原生 EntityManager-&gt
+，但其最热的循环仍跑在引擎原生 API 上。两层是互补关系，不是竞争关系：
+真实调用统计
+以下为对案例项目
+全量 grep 的统计（*.cpp / *.h）：
+调用点
+归属
+数量
+出现场景
+处理器内一切结构写入的唯一通道
+跨实体标签检查
+按句柄的跨实体数据访问
+循环内块级批量读写
+高频状态位
+延迟添加片段
+并行循环中的无锁收集
+子系统层的实体生成
+临时逐实体判定
+游戏线程当帧刷新
+每个处理器的查询声明（糖 → 原生查询）
+确定性时点的销毁
+从不 —— 全部经由子系统
+选型规则
+场景
+用哪个
+依据（源码实证）
+块内批量迭代读写
+连续内存 SOA 是最快的访问方式，逐实体查找无法比拟（290 处视图调用）
+处理器内的结构变更
+框架按依赖顺序刷新处理器缓冲区 —— 顺序保证不可绕过（1033 处）
+查询的执行
+引擎调度的块迭代，可选并行
+查询的声明
+流式语法 + 编译期读写检查，产物仍是原生查询 —— 两全其美（15 个注册点）
+跨实体句柄随机访问
+Context 视图只覆盖
+当前块
+；跟随片段里存的句柄（如 Slow.SlowTarget）只能走子系统（793 + 561 处）
+实体生命周期编排
+子系统统一入口；批量立即 BuildEntities 优于 N 次延迟调用（AgentSubsystem.cpp 注释原
+临时单实体查询判定
+伤害重叠检查、trace 结果过滤、队友目标校验、蓝图查询解析（24 处）
+高频状态切换
+免原型迁移、原子自旋锁、并行安全（559 处）
+并行循环结果收集
+TLS 槽位缓冲，首触后无锁；销毁 / 战利品队列在游戏线程 Merge（283 处）
+处理器外排队
+游戏线程子系统经共享缓冲区排队并刷新，当帧生效（20 处）
+蓝图侧的一切
+唯一的蓝图门面（4 个文件的 BP 辅助层）
+一句话总结：
+执行上下文已持有数据（块视图）或顺序（处理器 Defer）时用官方 API；一旦你手里只有裸句柄 —— 跨实体读取、生命
+习语一 · 处理器标准形态
+案例项目里每个处理器都是同一副骨架（摘自其 DebuffMonoProcessor，符号已改名简化）：声明走 FEnti
+复制
+// MassAPI: 声明糖 / declaration sugar
+// 产物是原生查询 / product is a native query
+// 守卫 / guard
+// 惯用别名 MA / idiomatic alias
+// 并行版: EntityQuery.ParallelForEachEntityChunk(Context, …) —
+// 官方: 块视图 / official: chunk view
+// —— 以下全是跨实体访问, Context 视图无能为力 ——
+// MassAPI: 句柄守卫 / handle guard
+// gatherer: 无锁入队 / lock-free enqueue
+// MassAPI: 可空读 / nullable read
+// MassAPI: 旗标
+DestructionQueue 是一个
+成员（MassAPI 自带类型）：销毁从不在循环内联发生 —— worker 无锁入队，游戏线程 Merge() 后统一
+值得效仿：案例项目把 ForEachEntityChunk 包了一层编译期 per-processor 串行 / 并行开
+习语二 · 三段式批量生成
+案例项目的 AgentSubsystem
+每 tick 生成数千 agent 的三段式（注释引自源码）：
+阶段
+所用 API
+源码注释
+① 并行算初值
+动画起始帧等在 worker 线程算好
+② 批量创建实体
+「比 N 次单独 BuildEntityDefer 更高效」—— 立即批量创建
+③ 并行写每实例数据
+「线程安全：每个迭代操作不同实体」
+习语三 · 并行安全守卫
+引自 MassBattleNetworkProcessor.cpp 注释：
+「跨实体句柄必须先过 IsValid / HasFragment / IsSet 守卫，否则 worker 线程的 MA
+换句话说：MassAPI 的跨实体访问具备并行能力，但守卫必须由你来做 —— 在 worker 线程跟随句柄前先验证。游
+复制
+// 子系统/游戏线程的生成模式 / subsystem &amp; game-thread spawn pattern
+// 案例项目在上面又包了一层注册版封装; 裸 MassAPI 写法就是一行:
+// 处理器外合法 / legal outside processors
+决策速查
+这些情况用官方 API
+• Anything the execution context already owns">• 迭代查询已选中的实体 
+• 处理器内任何结构写入 → Context.Defer()
+• 查询的执行与调度 → 原生 ForEachEntityChunk（± 并行）
+• 执行上下文已持有的一切
+这些情况走 MassAPI
+• Anything exposed to Blueprint">• 手里只有句柄：跨实体读取 / 检查
+• 从子系统或玩法代码生成 / 销毁实体
+• 声明查询（构建器糖 + 编译期检查）
+• 临时单实体 MatchQuery 判定
+• 高频状态位（旗标）
+• 并行循环的结果收集
+• 一切暴露给蓝图的东西
+蓝图函数库参考
+蓝图节点外观图
+、签名与参数表。标签含义：">的全部公开函数（不含弃用项）。点击卡片可展开
+蓝图节点外观图
+延迟
+引脚颜色（UE 约定）：
+结构体（句柄 / 模板）
+类型引用（FragmentType / TagType）
+全部
+实体
+查询
+组合读写
+旗标
+模板
+数学
+杂项
+展开全部
+收起全部
+没有匹配的函数 — 换个关键词试试
+编辑器节点（MassAPIUncooked）
+这些节点只存在于编辑器（UncookedOnly 模块），编译时展开为对函数库的调用。它们是「蓝图里好用」的关键 —— 
+按查询迭代世界中的实体。编译为游标三段式：
+（实体列表存入子系统，返回游标 ID）→
+（逐步取 Element / Index，结束返回 false 并自动清理）。游标存于子系统映射表，
+支持嵌套循环
+是它的数组版。
+使用边界：
+ForEach 用于
+一次性执行的事件逻辑
+—— 触发器、批量检查、调试与编辑器工具。它不是 tick 遍历的载体：循环体是蓝图字节码，与 C++ 处理器无法相比。
+节点清单
+节点
+分类
+说明
+wildcard 写入，DataSource 自适应实体/模板/数组；
+成员级写入（支持递归嵌套与多选，交互演示见第 04 节）
+wildcard 读取，带 bSuccess 输出
+存在性检查（含共享 / 常量共享片段）
+移除片段，支持延迟
+标签三件套，实体与模板双版本
+枚举位旗标操作
+按注册表名操作旗标
+旗标名字面量节点，下拉列出注册表条目
+查询驱动的展开式循环（本节上文）
+句柄数组遍历，复制数组后游标迭代
+引脚定制：
+为 wildcard 结构体引脚注册了专用 Slate 组件
+；另有
+定制旗标属性的编辑器呈现。
+C++ 子系统 UMassAPISubsystem
+World 子系统（
+），每帧 Tick 刷新共享命令缓冲区。获取方式：
+。下表按功能分组列出主要方法（模板重载合并展示）。
+获取与基础设施
+静态获取子系统引用 / 指针
+惰性获取 FMassEntityManager（const 安全）
+子系统共享命令缓冲区引用 ——
+仅限处理器外使用
+获取共享缓冲区 TSharedPtr
+把共享缓冲区刷新到实体管理器（FlushTickCommands 为旧别名）
+实体构建 / 销毁
+可变参数构建单实体：混排自动分派
+批量构建，先建原型再 BatchCreate，初值整批写入
+模板驱动构建
+延迟版本：句柄立即预留，所有片段+标签合并为
+一条原子创建命令
+仅预留句柄不建数据（实体保持非激活）
+立即 / 延迟销毁
+查询匹配（热路径）
+完整匹配 = 组合 ∧ 旗标；先查活性与原型有效
+仅组合维度（静态，跨实体共享原型结果）
+仅旗标维度；无旗标条件直接通过；无片段视作 0
+逐实体完整校验，供空间收集热循环复用（省略重复的 IsValid）
+组合描述符包含判定原语
+组合读写（实体）
+存在性检查；各有模板版与反射版，走原型组合位集
+值拷贝 / 可空指针 / 断言引用三种取数形态
+加标签：立即 / Context 延迟 / CmdBuf 延迟三套重载
+加片段（含初值重载；已存在则告警忽略，不改现值）
+经 GetOrCreate 去重后挂到实体
+移除各成分（共享版本同样三套重载）
+延迟原子换标（状态机利器）
+模板数据操作（静态方法）
+模板内存在性检查
+模板内取值（Ptr 版可空）
+存在覆盖 / 不存在添加
+写时复制重建模板，替换目标类型后经 GetOrCreate 去重
+追加（已存在 no-op）
+写时复制排除
+可变参数合并 Tag / Fragment（共享片段需 EntityManager，走专门方法）
+深拷贝
+从模板缓存生成期参数
+整模板重建并替换单个常量共享片段（如按缩放烘焙 RenderShared.Transform）
+旗标操作
+读原始 64 位掩码（低 / 高）
+枚举位操作；缺片段时 Set 告警失败
+延迟版：以 FMassDeferredSetCommand lambda 入队，落地时校验有效性
+按名重载，经 ResolveFlag 解析后委托枚举版
+FEntityFlagFragment 原生接口（并行安全）
+复制
+// 先检查后加锁的自旋锁实现 — 无竞争路径近乎零开销
+// 高位自动落 FlagsHigh / high bit lands in FlagsHigh
+// 状态一致时直接短路 / short-circuits when state matches
+// UE 5.7+ : 含原子标记的类型非平凡可复制声明已内置于头文件
+核心类型速查
+类型
+模块
+角色
+FMassEntityHandle 蓝图包装，隐式互转
+128 位动态旗标片段；双 int64 + 原子自旋锁
+六列表查询；组合 + 旗标位掩码惰性缓存，配置签名自愈
+原生查询流式构建器；MARO / MARW 访问标签，编译期防错
+编辑器层模板：FInstancedStruct 数组 + 旗标数组
+运行时模板句柄
+uint8 枚举 Flag0–Flag127（MAX 计数位隐藏）
+开发者设置：FName→位位置注册表
+无锁并行收集器（见附录 A）
+延迟完成委托，单参 FEntityHandle
+编辑器节点 DataSource 引脚类型推断枚举
+弃用迁移表
+旧函数全部保留在
+分类并标注
+，打开旧蓝图时会看到迁移提示。主要映射如下：
+旧节点
+→ 新节点
+统一为
+三套（wildcard 自动分派）
+附录 A · FParallelGatherer
+无锁并行收集器，供
+风格的并行循环聚合结果。每线程经 thread_local 缓存领取私有缓冲槽 —— 首次访问后
+零锁零原子
+。设计要点：
+64 个内联固定槽
+为热路径表，永不搬移；超出（双路工作站等）按硬件核数惰性建
+溢出表
+，不崩溃、热路径不变；
+每实例全局唯一
+作 TLS 键，杜绝同地址新实例的 Generation=0 碰撞；
+按槽位分配顺序拼接；锁步消费端事后按 (Category, UniqueID) 排序保证确定性；
+未用槽位零成本：分配按实际到达线程数，Merge / Reset 只循环到已用计数。
+复制
+// 并行循环内 —— 每线程私有缓冲, 无锁 / inside the parallel loop — per-thr
+// 循环结束后 —— 游戏线程合并 / after the loop — merge on the game thre
+// 清空并递增 Generation, 令 TLS 缓存失效 / clears and bumps Generatio
+附录 B · 引擎版本兼容性
+用集中式宏抹平三个引擎版本的 Mass API 断裂：
+UE 5.6（基线）
+Plugin targets engine 5.6">位集直接成员访问
+插件标注引擎版本 5.6
+访问器方法
+等；新增
+—— 非平凡可复制片段需显式声明（FlagFragment 已带）
+统一
+，Contains 直接挂在描述符上；单次位 AND 覆盖全部元素类型
+业务代码只需使用宏：
+等，切换引擎版本无需改业务代码。
+断裂实录 —— 底层到底变了什么
+以下每一行都在本机 UE 5.6 / 5.7 / 5.8 引擎源码中逐行核对过。直接调用引擎的代码在每一步都会
+编译断裂
+—— 甚至更糟，
+悄悄失去语义
+变化点
+经 MassAPI 的写法
+组合描述符的片段位集
+(MassEntityTypes.h:205)">公开成员
+(MassEntityTypes.h:235 / 241)">变成访问器
+/ FMassElementBitSet (MassEntityTypes.h:149); per-type acces
+/ FMassElementBitSet（MassEntityTypes.h:149）；按类型访问已废弃
+三个版本一字不改
+(StructTypeBitSet.h:571)">签名未变
+(StructTypeBitSet.h:719 / 736) — legacy code silently loses 
+；旧重载
+仍可编译但返回 void
+（StructTypeBitSet.h:719 / 736）—— 旧代码悄悄拿不到结果
+非平凡可复制片段
+无约束
+需 TMassFragmentTraits 显式声明（含原子成员的类型不平凡可复制）
+同 5.7
+四层稳定机制
+编译期宏层
+MassAPIVersion.h 在
+单点
+吸收上表全部断裂 —— 版本分支只存在于宏内部，从不进入业务代码。
+子系统独木桥
+引擎管理器的获取与惰性缓存全部封在 UMassAPISubsystem 内。实证：第 10 节案例项目全模块 0 处原生
+自有类型层
+FEntityHandle、FEntityQuery、FEntityTemplate、EEntityFlags 的形状由
+蓝图层
+旧节点只弃用不删除（DeprecatedFunction + 迁移提示）；.uplugin 的 CoreRedirect
+两个诚实的边界：
+① 宏矩阵当前覆盖 5.6 – 5.8+；未来引擎再断裂时需要更新 MassAPI 内部的一处宏 —— 这正是设计意图：
+附录 C · 最佳实践
+高频状态用旗标
+眩晕、灼烧等每帧都可能翻转的状态走 Flag + 查询旗标条件，避免原型迁移风暴。旗标名进注册表，别裸用 Flag37。
+迭代中只 Defer
+处理器 / ForEach 循环内一切写操作走
+或
+；读操作可即席进行。
+计数优于取数组
+正式逻辑用
+与 ForEach 节点；
+只留给原型期调试。
+句柄先验证再用
+跨帧持有 / 外部传入的句柄，使用前
+；worker 线程上跨实体句柄必须先过守卫（见第 10 节习语三）；克隆实体优先走「快照 → 模板 → 构建」链路。
+别在处理器里用共享缓冲区
+仅限处理器外；处理器内一律
+，否则破坏执行顺序保证。
+别依赖 AddFragment 改值
+对已有片段
+只会告警忽略 —— 改值必须用 Set 路径（覆盖语义）。
+更多资源：
+作者 Fab 主页与 Discord 社区见侧边栏底部；展示蓝图
+随插件内容分发。按
+可快速聚焦上方 API 搜索框。
+MassAPI Documentation — 独立开源插件 · LeroyWorks
+基于源码自动梳理 · 2026-08 · 中英双语

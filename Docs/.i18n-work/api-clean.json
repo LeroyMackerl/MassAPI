@@ -1,0 +1,471 @@
+[
+ {
+  "en": "FlushMassCommands",
+  "desc": "立即执行 MassAPI 命令缓冲区中已排队的全部延迟命令。需要让排队操作<b>当帧生效</b>时调用。",
+  "descEn": "Immediately applies all deferred commands queued in the MassAPI command buffer. Call when queued operations must take effect within the same frame.",
+  "params": []
+ },
+ {
+  "en": "IsValid",
+  "desc": "检查句柄是否指向<b>有效且存活</b>的实体（已构建、未销毁）。",
+  "descEn": "Checks that the handle points to a <b>valid, live</b> entity (built and not destroyed).",
+  "params": [
+   {
+    "name": "EntityHandle",
+    "type": "FEntityHandle",
+    "zh": "要检查的实体句柄",
+    "en": "The entity handle to check"
+   },
+   {
+    "name": "返回值 / Return",
+    "type": "bool",
+    "zh": "有效且存活为 true",
+    "en": "true when valid and alive"
+   }
+  ]
+ },
+ {
+  "en": "==",
+  "desc": "判断两个句柄是否指向同一实体（紧凑节点 ==，同时比较 Index 与 Serial）。",
+  "descEn": "True when both handles identify the same entity (compact == node, compares Index and Serial).",
+  "params": []
+ },
+ {
+  "en": "!=",
+  "desc": "判断两个句柄是否指向不同实体（紧凑节点 !=）。",
+  "descEn": "True when the handles identify different entities (compact != node).",
+  "params": []
+ },
+ {
+  "en": "DestroyEntity",
+  "desc": "销毁指定实体。延迟模式下销毁先入命令缓冲区，刷新时执行。OnFinished 在操作完成时触发（立即或刷新后）。",
+  "descEn": "Destroys the entity. In deferred mode the destruction queues first and applies on flush. OnFinished fires when the operation completes (immediately or after flush).",
+  "params": [
+   {
+    "name": "EntityHandle",
+    "type": "FEntityHandle",
+    "zh": "要销毁的实体",
+    "en": "The entity to destroy"
+   },
+   {
+    "name": "bDeferred",
+    "type": "bool",
+    "zh": "true 经缓冲区排队",
+    "en": "true to queue via the buffer"
+   },
+   {
+    "name": "OnFinished",
+    "type": "FOnMassDeferredFinished",
+    "zh": "完成委托（可选）",
+    "en": "Optional completion delegate"
+   }
+  ]
+ },
+ {
+  "en": "DestroyEntities",
+  "desc": "批量销毁。延迟模式下整批排队，刷新时执行；OnFinished <b>每个实体各触发一次</b>。",
+  "descEn": "Batch destruction. Deferred mode queues the whole batch, applied on flush; OnFinished fires <b>once per entity</b>.",
+  "params": [
+   {
+    "name": "EntityHandles",
+    "type": "TArray&lt;FEntityHandle&gt;",
+    "zh": "要销毁的句柄数组",
+    "en": "Handles to destroy"
+   }
+  ]
+ },
+ {
+  "en": "BuildEntityFromTemplateData",
+  "desc": "按模板构建单个实体。<b>延迟模式下句柄立即预留</b>、实体刷新时完成创建 —— 返回句柄可即刻使用。",
+  "descEn": "Builds one entity from a template. <b>In deferred mode the handle is reserved immediately</b> and the entity completes on flush — the returned handle is usable right away.",
+  "params": [
+   {
+    "name": "TemplateData",
+    "type": "FEntityTemplateData (ref)",
+    "zh": "定义组合与初值",
+    "en": "Defines composition and initial values"
+   },
+   {
+    "name": "返回值 / Return",
+    "type": "FEntityHandle",
+    "zh": "新建（或已预留）实体",
+    "en": "The new (or reserved) entity"
+   }
+  ]
+ },
+ {
+  "en": "BuildEntitiesFromTemplateData",
+  "desc": "用同一条模板批量构建 Quantity 个相同实体。延迟模式下全部句柄立即预留。OnFinished 每实体各触发一次。",
+  "descEn": "Builds Quantity identical entities from one template. Deferred mode reserves all handles at once. OnFinished fires per entity.",
+  "params": [
+   {
+    "name": "Quantity",
+    "type": "int32",
+    "zh": "生成数量",
+    "en": "How many to spawn"
+   }
+  ]
+ },
+ {
+  "en": "BuildEntitiesFromTemplateDataArray",
+  "desc": "按数组中<b>每条模板各构建一个</b>实体，各自独立组合；返回句柄与模板一一对应。",
+  "descEn": "Builds one entity <b>per template entry</b> in the array, each with its own composition; returned handles map 1:1 to templates.",
+  "params": [
+   {
+    "name": "TemplateDatas",
+    "type": "TArray&lt;FEntityTemplateData&gt; (ref)",
+    "zh": "模板数据数组",
+    "en": "Array of template data"
+   }
+  ]
+ },
+ {
+  "en": "MatchEntityQuery",
+  "desc": "检查单个实体是否满足查询条件（组合 All/Any/None + 旗标）。",
+  "descEn": "Checks whether a single entity satisfies the query (composition All/Any/None + flags).",
+  "params": []
+ },
+ {
+  "en": "MatchEntitiesQuery",
+  "desc": "把句柄数组按查询条件拆分为匹配 / 不匹配两组；<b>无效实体归入不匹配组</b>。",
+  "descEn": "Partitions a handle array into matching / unmatching groups by the query; <b>invalid entities go to the unmatching group</b>.",
+  "params": []
+ },
+ {
+  "en": "GetNumMatchingEntities",
+  "desc": "统计世界中满足查询的实体数量 —— <b>正式逻辑的首选</b>（开销最小）。",
+  "descEn": "Counts entities matching the query — <b>the production-logic favorite</b> (cheapest).",
+  "params": []
+ },
+ {
+  "en": "GetMatchingEntities",
+  "desc": "获取所有匹配实体句柄。<span style=\"color:var(--warn)\">⚠ 可能返回巨型数组拖垮性能，仅原型期使用</span>；正式逻辑改用计数或 ForEach 节点。",
+  "descEn": "Fetches all matching handles. <span style=\"color:var(--warn)\">⚠ Can return a giant array and hurt performance — prototyping only</span>; use counting or the ForEach node in production.",
+  "params": []
+ },
+ {
+  "en": "K2Node_ForEachMatchingEntities",
+  "desc": "查询驱动的展开式循环节点。实体列表存子系统、游标迭代、<b>支持嵌套</b>；迭代结束自动清理游标。内部函数由 K2Node 展开调用。<b>定位：一次性执行的事件逻辑；tick 遍历仅用于 prototype。</b>",
+  "descEn": "Query-driven expanded loop node. Entity list lives on the subsystem, cursor-based iteration, <b>nesting supported</b>; the cursor self-cleans when done. Internal functions are expanded by the K2Node. <b>Designed for one-shot event-driven logic; tick iteration is prototype-only.</b>",
+  "params": [
+   {
+    "name": "Query",
+    "type": "FEntityQuery",
+    "zh": "选择迭代实体",
+    "en": "Selects entities to iterate"
+   },
+   {
+    "name": "Element",
+    "type": "FEntityHandle",
+    "zh": "当前实体",
+    "en": "Current entity"
+   },
+   {
+    "name": "Index",
+    "type": "int32",
+    "zh": "从 0 起",
+    "en": "Zero-based"
+   }
+  ]
+ },
+ {
+  "en": "K2Node_ForEachEntityHandle",
+  "desc": "句柄数组遍历节点：复制数组后游标迭代，语义与 ForEachMatchingEntities 相同。<b>一次性事件逻辑适用；tick 遍历仅 prototype。</b>",
+  "descEn": "Handle-array traversal node: copies the array then iterates by cursor, same semantics as ForEachMatchingEntities. <b>One-shot event logic fits; tick iteration is prototype-only.</b>",
+  "params": []
+ },
+ {
+  "en": "GetTemplateData",
+  "desc": "把蓝图定义的 FEntityTemplate 编译为可直接生成实体的运行时模板数据。",
+  "descEn": "Compiles a Blueprint-defined FEntityTemplate into runtime template data ready for spawning.",
+  "params": []
+ },
+ {
+  "en": "Conv_TemplateToTemplateData",
+  "desc": "自动转换节点（autocast，紧凑 →）：拖出模板引脚即出现。",
+  "descEn": "Auto-cast converter node (compact →): drag from a template pin and it appears.",
+  "params": []
+ },
+ {
+  "en": "IsEmpty_TemplateData",
+  "desc": "检查模板数据是否为空或无效。",
+  "descEn": "Checks whether the template data is empty or invalid.",
+  "params": []
+ },
+ {
+  "en": "MakeTemplateDataFromEntity",
+  "desc": "为存活实体拍快照：捕获全部标签、片段现值、共享 / 常量共享片段与旗标。FEntityFlagFragment 拆解回 Flags 数组，与 GetTemplateData <b>往返兼容</b>。",
+  "descEn": "Snapshots a live entity: all tags, current fragment values, shared / const-shared fragments and flags. FEntityFlagFragment unpacks into the Flags array for <b>round-trip compatibility</b> with GetTemplateData.",
+  "params": [
+   {
+    "name": "bSuccess",
+    "type": "bool",
+    "zh": "实体有效并完成读取时为 true",
+    "en": "true when the entity was valid and read"
+   }
+  ]
+ },
+ {
+  "en": "MakeTemplateDataFromEntities",
+  "desc": "批量快照。无效实体被跳过并记警告 —— 结果数组可能短于输入。",
+  "descEn": "Batch snapshots. Invalid entities are skipped with a warning — the result may be shorter than the input.",
+  "params": []
+ },
+ {
+  "en": "SetFragment_Entity_Unified",
+  "desc": "统一设置实体上的 <b>Fragment / SharedFragment / ConstSharedFragment</b> —— 节点按接入引脚的结构体类型自动分派。编辑器节点还支持 bSetMember 成员级写入。",
+  "descEn": "Unified setter for <b>Fragment / SharedFragment / ConstSharedFragment</b> — dispatches automatically by the connected struct type. The editor node also supports bSetMember member-level writes.",
+  "params": [
+   {
+    "name": "FragmentType",
+    "type": "UScriptStruct",
+    "zh": "片段脚本结构体类型",
+    "en": "Script struct of the fragment"
+   },
+   {
+    "name": "InFragment",
+    "type": "wildcard",
+    "zh": "要写入的值",
+    "en": "Value to write"
+   },
+   {
+    "name": "bSuccess",
+    "type": "bool",
+    "zh": "操作成功为 true",
+    "en": "true on success"
+   }
+  ]
+ },
+ {
+  "en": "SetFragment_Template_Unified",
+  "desc": "统一在模板数据中设置片段：同类型条目存在则<b>覆盖</b>，否则新增；原地修改。",
+  "descEn": "Unified in-template setter: overwrites an existing entry of the same type or adds one; edits in place.",
+  "params": []
+ },
+ {
+  "en": "GetFragment_Entity_Unified",
+  "desc": "统一从实体读取 Fragment / Shared / ConstShared 片段值。",
+  "descEn": "Unified reader for Fragment / Shared / ConstShared values from an entity.",
+  "params": [
+   {
+    "name": "OutFragment",
+    "type": "wildcard",
+    "zh": "接收读取结果",
+    "en": "Receives the value"
+   },
+   {
+    "name": "bSuccess",
+    "type": "bool",
+    "zh": "找到并读取成功为 true",
+    "en": "true when found and read"
+   }
+  ]
+ },
+ {
+  "en": "GetFragment_Template_Unified",
+  "desc": "统一从模板数据读取片段值。",
+  "descEn": "Unified reader for fragment values from template data.",
+  "params": []
+ },
+ {
+  "en": "RemoveFragment_Entity_Unified",
+  "desc": "从实体移除 Fragment / Shared / ConstShared 片段（会引发原型迁移）。成功返回 true。",
+  "descEn": "Removes a Fragment / Shared / ConstShared from an entity (triggers archetype migration). Returns true on success.",
+  "params": []
+ },
+ {
+  "en": "RemoveFragment_Template_Unified",
+  "desc": "从模板数据移除片段，原地修改。",
+  "descEn": "Removes the fragment from template data, in place.",
+  "params": []
+ },
+ {
+  "en": "HasFragment_Entity_Unified",
+  "desc": "检查实体是否拥有指定片段（含共享 / 常量共享）。",
+  "descEn": "Checks whether the entity has the fragment (incl. shared / const-shared).",
+  "params": []
+ },
+ {
+  "en": "HasFragment_Template_Unified",
+  "desc": "检查模板数据是否包含指定片段。",
+  "descEn": "Checks whether the template contains the fragment.",
+  "params": []
+ },
+ {
+  "en": "AddTag_Entity",
+  "desc": "为实体添加标签；重复添加已有标签为 no-op。",
+  "descEn": "Adds a tag; re-adding an existing tag is a no-op.",
+  "params": [
+   {
+    "name": "TagType",
+    "type": "UScriptStruct",
+    "zh": "标签类型（FMassTag 派生）",
+    "en": "Tag type (FMassTag-derived)"
+   }
+  ]
+ },
+ {
+  "en": "AddTag_Template",
+  "desc": "向模板数据添加标签，原地修改。",
+  "descEn": "Adds a tag to template data, in place.",
+  "params": []
+ },
+ {
+  "en": "RemoveTag_Entity",
+  "desc": "从实体移除标签；移除不存在的标签为 no-op。",
+  "descEn": "Removes a tag; removing an absent tag is a no-op.",
+  "params": []
+ },
+ {
+  "en": "RemoveTag_Template",
+  "desc": "从模板数据移除标签，原地修改。",
+  "descEn": "Removes a tag from template data, in place.",
+  "params": []
+ },
+ {
+  "en": "HasTag_Entity",
+  "desc": "检查实体是否拥有指定标签。",
+  "descEn": "Checks whether the entity has the tag.",
+  "params": []
+ },
+ {
+  "en": "HasTag_Template",
+  "desc": "检查模板数据是否包含指定标签。",
+  "descEn": "Checks whether the template contains the tag.",
+  "params": []
+ },
+ {
+  "en": "HasFlag_Entity",
+  "desc": "检查实体上是否设置指定旗标。要求实体带 FEntityFlagFragment，否则恒为 false。",
+  "descEn": "Checks whether the flag is set. Requires FEntityFlagFragment on the entity, otherwise always false.",
+  "params": [
+   {
+    "name": "FlagToTest",
+    "type": "EEntityFlags",
+    "zh": "要检查的旗标位",
+    "en": "Flag bit to test"
+   }
+  ]
+ },
+ {
+  "en": "HasFlag_Template",
+  "desc": "检查模板数据中的旗标。要求模板含 FEntityFlagFragment，否则恒为 false。",
+  "descEn": "Checks the flag in template data. Requires FEntityFlagFragment in the template, otherwise always false.",
+  "params": []
+ },
+ {
+  "en": "SetFlag_Entity",
+  "desc": "在实体上置位旗标。要求实体带 FEntityFlagFragment；实体无效或缺片段返回 false。",
+  "descEn": "Sets the flag on the entity. Requires FEntityFlagFragment; returns false for invalid entities or a missing fragment.",
+  "params": []
+ },
+ {
+  "en": "SetFlag_Template",
+  "desc": "在模板数据中置位旗标，必要时自动创建 / 更新 FEntityFlagFragment。",
+  "descEn": "Sets the flag in template data, creating / updating FEntityFlagFragment as needed.",
+  "params": []
+ },
+ {
+  "en": "ClearFlag_Entity",
+  "desc": "清除实体上的旗标。要求实体带 FEntityFlagFragment。",
+  "descEn": "Clears the flag on the entity. Requires FEntityFlagFragment.",
+  "params": []
+ },
+ {
+  "en": "ClearFlag_Template",
+  "desc": "清除模板数据中的旗标；FEntityFlagFragment 不存在时不做任何事。",
+  "descEn": "Clears the flag in template data; no-op when FEntityFlagFragment is absent.",
+  "params": []
+ },
+ {
+  "en": "HasFlag_EntityByName",
+  "desc": "按<b>注册表名</b>检查实体旗标。名字经 MassAPI Flags 设置解析；未注册或缺片段返回 false。",
+  "descEn": "Checks an entity flag by its <b>registry name</b>, resolved through MassAPI Flags settings; false for unregistered names or a missing fragment.",
+  "params": [
+   {
+    "name": "FlagName",
+    "type": "FName",
+    "zh": "注册表中的旗标名",
+    "en": "Registered flag name"
+   }
+  ]
+ },
+ {
+  "en": "HasFlag_TemplateByName",
+  "desc": "按注册表名检查模板旗标；未注册返回 false。",
+  "descEn": "Checks a template flag by registry name; false when unregistered.",
+  "params": []
+ },
+ {
+  "en": "SetFlag_EntityByName",
+  "desc": "按注册表名在实体上置位旗标。名字未注册或缺片段时返回 false 且不修改。",
+  "descEn": "Sets an entity flag by registry name. Returns false and does nothing for unregistered names or a missing fragment.",
+  "params": []
+ },
+ {
+  "en": "SetFlag_TemplateByName",
+  "desc": "按注册表名在模板中置位旗标；未注册时不做任何事。",
+  "descEn": "Sets a template flag by registry name; no-op when unregistered.",
+  "params": []
+ },
+ {
+  "en": "ClearFlag_EntityByName",
+  "desc": "按注册表名清除实体旗标。名字未注册或缺片段时返回 false 且不修改。",
+  "descEn": "Clears an entity flag by registry name. Returns false and does nothing for unregistered names or a missing fragment.",
+  "params": []
+ },
+ {
+  "en": "ClearFlag_TemplateByName",
+  "desc": "按注册表名清除模板旗标；未注册时不做任何事。",
+  "descEn": "Clears a template flag by registry name; no-op when unregistered.",
+  "params": []
+ },
+ {
+  "en": "K2Node_MakeLiteralFlagName",
+  "desc": "旗标名字面量节点：下拉列出注册表全部条目，杜绝拼写错误。",
+  "descEn": "Flag-name literal node: a dropdown of all registry entries — no typos possible.",
+  "params": []
+ },
+ {
+  "en": "Conv_DoubleToFloat",
+  "desc": "Double → Float 自动转换（可能损失精度）。",
+  "descEn": "Double → Float auto-conversion (possible precision loss).",
+  "params": []
+ },
+ {
+  "en": "Conv_VectorToVector3f",
+  "desc": "双精度向量 → 单精度向量（Mass 片段常用单精度）。",
+  "descEn": "Double vector → single precision (Mass fragments use single).",
+  "params": []
+ },
+ {
+  "en": "Conv_QuatToQuat4f",
+  "desc": "双精度四元数 → 单精度。",
+  "descEn": "Double quaternion → single.",
+  "params": []
+ },
+ {
+  "en": "Conv_RotatorToRotator3f",
+  "desc": "双精度旋转 → 单精度。",
+  "descEn": "Double rotator → single.",
+  "params": []
+ },
+ {
+  "en": "Conv_TransformToTransform3f",
+  "desc": "双精度变换 → 单精度。",
+  "descEn": "Double transform → single.",
+  "params": []
+ },
+ {
+  "en": "Conv_Vector2DToVector2f",
+  "desc": "二维向量双精度 → 单精度。",
+  "descEn": "2D vector double → single.",
+  "params": []
+ },
+ {
+  "en": "Conv_Vector4ToVector4f",
+  "desc": "四维向量双精度 → 单精度。",
+  "descEn": "4D vector double → single.",
+  "params": []
+ }
+]
