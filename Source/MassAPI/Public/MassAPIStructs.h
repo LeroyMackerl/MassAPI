@@ -14,7 +14,168 @@
 #include "MassAPIEnums.h"
 #include "MassEntityQuery.h"
 #include <atomic>
+#include "HAL/CriticalSection.h"
+#include "HAL/PlatformMisc.h"
+#include "Templates/UniquePtr.h"
 #include "MassAPIFlagSettings.h"
+
+/**
+ * Lock-free parallel gatherer with per-worker-slot buffering | 无锁并行收集器，使用per-worker-slot缓冲
+ *
+ * Each thread gets a private buffer via thread_local
+ * caching — zero locks, zero atomics after the first access per thread per tick.
+ * After the parallel loop, Merge() concatenates all worker buffers into Items.
+ * | 受UE的FMassCommandBuffer在ParallelForEachEntityChunk中的per-worker FTaskContext
+ * | 模式启发。每个线程通过thread_local缓存获得私有缓冲区 — 每线程每tick仅在首次访问
+ * | 时执行一次原子操作，之后零锁零原子。并行循环结束后，Merge()将所有worker缓冲
+ * | 区合并到Items中。
+ *
+ * Machines with more concurrent threads than MaxSlots (dual-socket workstations) transparently
+ * grow into a hardware-sized overflow table — no crash, hot path unchanged. Unused slot capacity
+ * costs nothing: allocation is per-arriving-thread and Merge/Reset loop to the used count only.
+ * | 并发线程数超过 MaxSlots 的机器（双路工作站等）会透明地按硬件规模扩出一张溢出表 —
+ * | 不崩溃、热路径不变。未用的槽容量零成本：分配按实际到达线程数，Merge/Reset 只循环到已用数。
+ *
+ * Usage | 使用:
+ *   // Inside parallel-for: FParallelGatherer<T> Gatherer;
+ *   Gatherer.GetThreadBuffer().Add(Item);  // lock-free | 无锁
+ *   // After parallel-for:
+ *   Gatherer.Merge();                      // collect all slots into Items | 收集所有slot到Items
+ *   for (auto& Item : Gatherer.Items) { ... }
+ *   Gatherer.Reset();                      // clear for next frame | 清空为下一帧准备
+ */
+template<typename T>
+struct FParallelGatherer
+{
+	static constexpr int32 MaxSlots = 64;
+
+	// Hot-path table: fixed inline array, never relocates. Only the first NumUsedSlots entries
+	// are ever touched, so unused capacity has zero runtime cost. | 热路径表：固定内联数组，
+	// 永不搬移。只有前 NumUsedSlots 个槽会被触碰，未用容量运行时零成本。
+	TArray<T> Slots[MaxSlots];
+
+	// Overflow table for machines with more concurrent threads than MaxSlots. Built lazily ONCE
+	// on first overflow, sized to this machine's core count + margin. Pointer array: outer growth
+	// never relocates the pointed-to TArrays, so TArray& references already handed to workers
+	// stay valid. | 溢出表：并发线程超过 MaxSlots 的机器使用。首次溢出时惰性构建一次，
+	// 按本机核数+余量定容。指针数组：外层增长不搬移被指向的 TArray，已发给 worker 的
+	// TArray& 引用保持有效。
+	TArray<TUniquePtr<TArray<T>>> OverflowSlots;
+	FCriticalSection OverflowCS;               // guards OverflowSlots growth only | 仅保护溢出表构建
+	std::atomic<bool> OverflowReady{ false };  // set after first build; acquire/release with OverflowCap | 建成后置位；与 OverflowCap 构成 acquire/release
+	int32 OverflowCap = 0;                     // written under CS, valid after acquire-read of OverflowReady | 锁下写入，acquire 读 OverflowReady 后有效
+
+	int32 NumUsedSlots = 0;  // incremented by FPlatformAtomics as threads claim slots | 线程认领槽位时原子递增
+	int32 Generation = 0;    // incremented on Reset, invalidates TLS caches | Reset时递增，使TLS缓存失效
+
+	// Unique per-instance TLS key — unlike the raw `this` pointer it cannot be reused by a new
+	// instance at the same address (the Generation=0 collision hazard documented at
+	// NetworkHashEntries). | 全局唯一实例 TLS 键 — 不同于裸 this 指针，不会被落在同地址的
+	// 新实例复用（即 NetworkHashEntries 处注释记录的 Generation=0 碰撞隐患）。
+	uint64 InstanceId = NextInstanceId();
+
+	TArray<T> Items;  // merged output — populated by Merge() | 合并输出 — 由Merge()填充
+
+	static uint64 NextInstanceId()
+	{
+		static std::atomic<uint64> Counter{ 0 };
+		return Counter.fetch_add(1, std::memory_order_relaxed) + 1;
+	}
+
+	/** Returns this thread's private buffer — lock-free after first call per thread per tick | 返回此线程的私有缓冲区 — 每线程每tick首次调用后无锁 */
+	TArray<T>& GetThreadBuffer()
+	{
+		thread_local TArray<T>* CachedSlot = nullptr;
+		thread_local uint64 CachedInstanceId = 0;
+		thread_local int32 CachedGeneration = -1;
+
+		if (CachedInstanceId != InstanceId || CachedGeneration != Generation)
+		{
+			const int32 Slot = FPlatformAtomics::InterlockedIncrement(&NumUsedSlots) - 1;
+			CachedSlot = (Slot < MaxSlots) ? &Slots[Slot] : AcquireOverflowSlot(Slot);
+			CachedInstanceId = InstanceId;
+			CachedGeneration = Generation;
+		}
+		return *CachedSlot;
+	}
+
+	/** Slot claim past the fixed table — lock-free once the overflow table exists. | 认领超出固定表的槽位 — 溢出表建成后此路径无锁。 */
+	TArray<T>* AcquireOverflowSlot(const int32 Slot)
+	{
+		const int32 Index = Slot - MaxSlots;
+		if (OverflowReady.load(std::memory_order_acquire))
+		{
+			if (Index < OverflowCap) { return OverflowSlots[Index].Get(); }
+		}
+
+		// Rare path: first overflow (or table too small) — build once, sized to real hardware.
+		// | 罕见路径：首次溢出（或表太小）— 按真实硬件一次性构建。
+		FScopeLock Lock(&OverflowCS);
+		if (OverflowReady.load(std::memory_order_relaxed) && Index < OverflowCap)
+		{
+			return OverflowSlots[Index].Get();
+		}
+
+		ensureMsgf(false, TEXT("FParallelGatherer: %d concurrent threads exceeded the %d-slot table — building a hardware-sized overflow table (one-time)"), Slot + 1, MaxSlots);
+		const int32 HardwareCap = FPlatformMisc::NumberOfCoresIncludingHyperthreads() + 8 - MaxSlots;
+		const int32 NewCap = FMath::Max3(OverflowCap, HardwareCap, Index + 1) + 16; // slack to avoid re-growth | 余量避免再次扩容
+		const int32 OldNum = OverflowSlots.Num();
+		OverflowSlots.SetNum(NewCap);
+		for (int32 i = OldNum; i < NewCap; ++i) { OverflowSlots[i] = MakeUnique<TArray<T>>(); }
+		OverflowCap = NewCap;
+		OverflowReady.store(true, std::memory_order_release);
+		return OverflowSlots[Index].Get();
+	}
+
+	/** Concatenate all worker buffers into Items, in slot-allocation order. Determinism note:
+	 *  lockstep consumers post-sort by (Category, UniqueID) after Merge, so slot capacity and
+	 *  thread-to-slot assignment never affect results. | 将所有worker缓冲区按槽位分配顺序合并
+	 *  到Items。确定性说明：锁步消费端在 Merge 后按 (Category, UniqueID) 排序，槽容量与
+	 *  线程-槽位分配不影响结果。 */
+	void Merge()
+	{
+		Items.Reset();
+		for (int32 i = 0; i < NumUsedSlots; ++i)
+		{
+			if (i < MaxSlots)
+			{
+				if (Slots[i].Num() > 0)
+				{
+					Items.Append(MoveTemp(Slots[i]));
+				}
+			}
+			else if (TArray<T>* Buf = OverflowSlots.IsValidIndex(i - MaxSlots) ? OverflowSlots[i - MaxSlots].Get() : nullptr)
+			{
+				if (Buf->Num() > 0)
+				{
+					Items.Append(MoveTemp(*Buf));
+				}
+			}
+		}
+		NumUsedSlots = 0;
+		++Generation;
+	}
+
+	/** Clear all buffers for next frame | 清空所有缓冲区为下一帧准备 */
+	void Reset()
+	{
+		Items.Reset();
+		for (int32 i = 0; i < NumUsedSlots; ++i)
+		{
+			if (i < MaxSlots)
+			{
+				Slots[i].Reset();
+			}
+			else if (TArray<T>* Buf = OverflowSlots.IsValidIndex(i - MaxSlots) ? OverflowSlots[i - MaxSlots].Get() : nullptr)
+			{
+				Buf->Reset();
+			}
+		}
+		NumUsedSlots = 0;
+		++Generation;
+	}
+};
+
 #include "MassAPIStructs.generated.h"
 
 
@@ -32,7 +193,7 @@ public:
 
 	FORCEINLINE operator FMassEntityHandle() const { return FMassEntityHandle(Index, Serial); }
 	FORCEINLINE bool IsSet() const { return Index != 0 && Serial != 0; }
-	FORCEINLINE bool IsEmptyHandle() const { return Index != 0 && Serial != 0; }
+	FORCEINLINE bool IsEmptyHandle() const { return Index == 0 && Serial == 0; }
 	FORCEINLINE void Reset() { Index = 0; Serial = 0; }
 
 	UPROPERTY(BlueprintReadOnly, VisibleAnywhere, Category = "MassAPI|EntityHandle")
@@ -402,35 +563,44 @@ private:
 	mutable bool bIsNoneCompDirty = false;
 	mutable bool bIsFlagsCacheDirty = false;
 
+	// Config signature captured whenever a cache piece is built; a mismatch on access means a
+	// config list was mutated externally (e.g. from Blueprint, which cannot call MarkCacheDirty),
+	// so all caches are re-marked dirty and rebuilt. | 每当一块缓存构建完成时记录的配置签名；
+	// | 访问时不一致 ⇒ 配置列表被外部修改（如蓝图 — 蓝图无法调用 MarkCacheDirty）⇒ 全部缓存重新标脏重建。
+	mutable uint64 CachedConfigSignature = 0;
+
 public:
 	// ----------- Public Interface -----------
 
 	// [RESTORED] Composition Accessors
 	const FMassArchetypeCompositionDescriptor& GetAllComposition() const
 	{
-		if (bIsAllCompDirty) { BuildCompositionFromStructs(AllComposition, AllList); bIsAllCompDirty = false; }
+		RefreshCacheIfConfigChanged();
+		if (bIsAllCompDirty) { BuildCompositionFromStructs(AllComposition, AllList); bIsAllCompDirty = false; CachedConfigSignature = ComputeConfigSignature(); }
 		return AllComposition;
 	}
 	const FMassArchetypeCompositionDescriptor& GetAnyComposition() const
 	{
-		if (bIsAnyCompDirty) { BuildCompositionFromStructs(AnyComposition, AnyList); bIsAnyCompDirty = false; }
+		RefreshCacheIfConfigChanged();
+		if (bIsAnyCompDirty) { BuildCompositionFromStructs(AnyComposition, AnyList); bIsAnyCompDirty = false; CachedConfigSignature = ComputeConfigSignature(); }
 		return AnyComposition;
 	}
 	const FMassArchetypeCompositionDescriptor& GetNoneComposition() const
 	{
-		if (bIsNoneCompDirty) { BuildCompositionFromStructs(NoneComposition, NoneList); bIsNoneCompDirty = false; }
+		RefreshCacheIfConfigChanged();
+		if (bIsNoneCompDirty) { BuildCompositionFromStructs(NoneComposition, NoneList); bIsNoneCompDirty = false; CachedConfigSignature = ComputeConfigSignature(); }
 		return NoneComposition;
 	}
 
 	// Flag Accessors (Low flags 0-63)
-	int64 GetAllFlagsBitmask() const { if (bIsFlagsCacheDirty) BuildFlagsCache(); return AllFlagsBitmask_Cache; }
-	int64 GetAnyFlagsBitmask() const { if (bIsFlagsCacheDirty) BuildFlagsCache(); return AnyFlagsBitmask_Cache; }
-	int64 GetNoneFlagsBitmask() const { if (bIsFlagsCacheDirty) BuildFlagsCache(); return NoneFlagsBitmask_Cache; }
+	int64 GetAllFlagsBitmask() const { RefreshCacheIfConfigChanged(); if (bIsFlagsCacheDirty) BuildFlagsCache(); return AllFlagsBitmask_Cache; }
+	int64 GetAnyFlagsBitmask() const { RefreshCacheIfConfigChanged(); if (bIsFlagsCacheDirty) BuildFlagsCache(); return AnyFlagsBitmask_Cache; }
+	int64 GetNoneFlagsBitmask() const { RefreshCacheIfConfigChanged(); if (bIsFlagsCacheDirty) BuildFlagsCache(); return NoneFlagsBitmask_Cache; }
 
 	// Flag Accessors (High flags 64-127)
-	int64 GetAllFlagsBitmaskHigh() const { if (bIsFlagsCacheDirty) BuildFlagsCache(); return AllFlagsBitmaskHigh_Cache; }
-	int64 GetAnyFlagsBitmaskHigh() const { if (bIsFlagsCacheDirty) BuildFlagsCache(); return AnyFlagsBitmaskHigh_Cache; }
-	int64 GetNoneFlagsBitmaskHigh() const { if (bIsFlagsCacheDirty) BuildFlagsCache(); return NoneFlagsBitmaskHigh_Cache; }
+	int64 GetAllFlagsBitmaskHigh() const { RefreshCacheIfConfigChanged(); if (bIsFlagsCacheDirty) BuildFlagsCache(); return AllFlagsBitmaskHigh_Cache; }
+	int64 GetAnyFlagsBitmaskHigh() const { RefreshCacheIfConfigChanged(); if (bIsFlagsCacheDirty) BuildFlagsCache(); return AnyFlagsBitmaskHigh_Cache; }
+	int64 GetNoneFlagsBitmaskHigh() const { RefreshCacheIfConfigChanged(); if (bIsFlagsCacheDirty) BuildFlagsCache(); return NoneFlagsBitmaskHigh_Cache; }
 
 	/** * Returns a native FMassEntityQuery bound to the provided EntityManager.
 	 * Note: We cannot cache the bound query itself because the Manager can change,
@@ -447,7 +617,9 @@ public:
 		return NativeQuery;
 	}
 
-	FORCEINLINE void MarkCacheDirty()
+	// Declared const (the flags are mutable) so const accessors can re-mark dirty when the
+	// config signature changed. | 声明为 const（脏标记为 mutable），使 const 访问器能在配置签名变化时重新标脏。
+	FORCEINLINE void MarkCacheDirty() const
 	{
 		bIsAllCompDirty = true;
 		bIsAnyCompDirty = true;
@@ -457,6 +629,39 @@ public:
 
 private:
 	// ----------- Private Helpers -----------
+
+	/** FNV-1a fold over the 6 config arrays — detects count/order/element edits.
+	 *  | 对 6 个配置数组做 FNV-1a 折叠 — 检测数量/顺序/元素修改。 */
+	uint64 ComputeConfigSignature() const
+	{
+		uint64 H = 14695981039346656037ull;
+		auto FoldValue = [&H](uint64 V) { H = (H ^ V) * 1099511628211ull; };
+		auto FoldStructs = [&FoldValue](const TArray<TObjectPtr<UScriptStruct>>& List)
+		{
+			FoldValue(static_cast<uint64>(List.Num()));
+			for (const TObjectPtr<UScriptStruct>& S : List) { FoldValue(reinterpret_cast<uint64>(S.Get())); }
+		};
+		auto FoldNames = [&FoldValue](const TArray<FName>& List)
+		{
+			FoldValue(static_cast<uint64>(List.Num()));
+			for (const FName& N : List) { FoldValue(GetTypeHash(N)); }
+		};
+		FoldStructs(AllList); FoldStructs(AnyList); FoldStructs(NoneList);
+		FoldNames(AllFlagsList); FoldNames(AnyFlagsList); FoldNames(NoneFlagsList);
+		return H;
+	}
+
+	/** Blueprint mutates the config lists directly (there is no way to call MarkCacheDirty
+	 *  from BP); comparing signatures on access keeps the lazy caches correct with zero user
+	 *  action. | 蓝图会直接修改配置列表（BP 无法调用 MarkCacheDirty）；访问时比对签名，
+	 *  无需用户任何操作即可保持惰性缓存正确。 */
+	FORCEINLINE void RefreshCacheIfConfigChanged() const
+	{
+		if (CachedConfigSignature != ComputeConfigSignature())
+		{
+			MarkCacheDirty();
+		}
+	}
 
 	void ClearDirtyFlags()
 	{
@@ -472,6 +677,7 @@ private:
 		if (bIsAnyCompDirty) { BuildCompositionFromStructs(AnyComposition, AnyList); bIsAnyCompDirty = false; }
 		if (bIsNoneCompDirty) { BuildCompositionFromStructs(NoneComposition, NoneList); bIsNoneCompDirty = false; }
 		if (bIsFlagsCacheDirty) { BuildFlagsCache(); }
+		CachedConfigSignature = ComputeConfigSignature();
 	}
 
 	/** Helper to populate a native query from our lists */
@@ -519,6 +725,7 @@ private:
 		}
 
 		bIsFlagsCacheDirty = false;
+		CachedConfigSignature = ComputeConfigSignature();
 	}
 
 	void BuildCompositionFromStructs(FMassArchetypeCompositionDescriptor& OutComp, const TArray<TObjectPtr<UScriptStruct>>& Structs) const
@@ -606,6 +813,13 @@ struct FEntityQueryBuilder
 	void RegisterWithProcessor(UMassProcessor& Processor)
 	{
 		Query.RegisterWithProcessor(Processor);
+	}
+
+	// Template — resolves to Processor.RegisterQuery() at call site | 模板 — 在调用点解析为Processor.RegisterQuery()
+	template<typename T>
+	void RegisterQuery(T& Processor)
+	{
+		Processor.RegisterQuery(Query);
 	}
 
 private:

@@ -13,6 +13,8 @@
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "KismetCompiler.h"
 #include "NodeCompiler/Magnus_HyperNodeCompilerHandler.h"
+
+#include "MassAPIWorldContextPin.h"
 #include "K2Node_CallFunction.h"
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
@@ -81,6 +83,12 @@ void UK2Node_HasMassFlagByName::AllocateDefaultPins()
 	UEdGraphPin* FlagPin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Name, NAME_None, FlagPinName());
 
 	CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Boolean, ReturnValuePinName());
+
+	// Optional WorldContext pass-through pin | 可选 WorldContext 透传引脚
+	if (bShowWorldContext)
+	{
+		MassAPIWorldContext::CreateOn(this);
+	}
 
 	Super::AllocateDefaultPins();
 	UpdateDataSourceType();
@@ -198,7 +206,18 @@ void UK2Node_HasMassFlagByName::UpdateDataSourceType()
 
 void UK2Node_HasMassFlagByName::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
+	if (PropertyChangedEvent.Property && PropertyChangedEvent.Property->GetFName() == GET_MEMBER_NAME_CHECKED(UK2Node_HasMassFlagByName, bShowWorldContext))
+	{
+		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin | 外科手术式增删引脚 —— 复刻插件内已验证的 bDeferred 模式
+		MassAPIWorldContext::SyncPinOn(this, bShowWorldContext);
+		if (UEdGraph* Graph = GetGraph())
+		{
+			Graph->NotifyNodeChanged(this);
+		}
+	}
+
 	Super::PostEditChangeProperty(PropertyChangedEvent);
+
 }
 
 void UK2Node_HasMassFlagByName::GetMenuActions(FBlueprintActionDatabaseRegistrar& ActionRegistrar) const
@@ -231,10 +250,12 @@ virtual void Compile() override
 	{
 		case EMassFragmentSourceDataType::EntityHandle:
 			HasFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, HasFlag_EntityByName);
+			MASSAPI_LINK_WC(HasFunctionNode);
 			FunctionDataSourcePinName = TEXT("EntityHandle");
 			break;
 		case EMassFragmentSourceDataType::EntityTemplateData:
 			HasFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, HasFlag_TemplateByName);
+			MASSAPI_LINK_WC(HasFunctionNode);
 			FunctionDataSourcePinName = TEXT("TemplateData");
 			break;
 		default:

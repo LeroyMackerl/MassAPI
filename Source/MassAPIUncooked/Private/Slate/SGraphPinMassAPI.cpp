@@ -29,7 +29,7 @@
 
 void SGraphPinMassFragmentType::Construct(const FArguments& InArgs, UEdGraphPin* InGraphPinObj)
 {
-	// 调用基类的 Construct
+	// Call the base class Construct | 调用基类的 Construct
 	SGraphPin::Construct(SGraphPin::FArguments(), InGraphPinObj);
 }
 
@@ -37,7 +37,7 @@ void SGraphPinMassFragmentType::Construct(const FArguments& InArgs, UEdGraphPin*
 
 TSharedRef<SWidget> SGraphPinMassFragmentType::GetDefaultValueWidget()
 {
-	// 创建下拉按钮，用于显示和选择 Fragment
+	// Create a combo button to display and pick the Fragment | 创建下拉按钮，用于显示和选择 Fragment
 	return SAssignNew(ComboButton, SComboButton)
 		.OnGetMenuContent(this, &SGraphPinMassFragmentType::OnGetMenuContent)
 		.ContentPadding(FMargin(2.0f, 2.0f))
@@ -61,10 +61,10 @@ TSharedRef<SWidget> SGraphPinMassFragmentType::GetDefaultValueWidget()
 
 TSharedRef<SWidget> SGraphPinMassFragmentType::OnGetMenuContent()
 {
-	// 获取当前选中的 Fragment
+	// Get the currently selected Fragment | 获取当前选中的 Fragment
 	const UScriptStruct* CurrentFragment = GetCurrentlySelectedFragment();
 
-	// 创建 Fragment Picker (使用 SStructPicker + 自定义过滤器)
+	// Create a Fragment Picker (uses SStructPicker + custom filter) | 创建 Fragment Picker (使用 SStructPicker + 自定义过滤器)
 	return SNew(SBox)
 		.MinDesiredWidth(480.f)
 		.MaxDesiredHeight(480.f)
@@ -82,26 +82,26 @@ void SGraphPinMassFragmentType::OnFragmentPicked(const UScriptStruct* SelectedFr
 {
 	if (GraphPinObj)
 	{
-		// 创建事务以支持撤销/重做
+		// Create a transaction to support undo/redo | 创建事务以支持撤销/重做
 		const FScopedTransaction Transaction(FText::FromString(TEXT("Change Fragment Type")));
 		GraphPinObj->Modify();
 
-		// 设置新的 Fragment 类型
+		// Set the new Fragment type | 设置新的 Fragment 类型
 		GraphPinObj->DefaultObject = const_cast<UScriptStruct*>(SelectedFragment);
 
-		// 通知 Schema 值已改变
+		// Notify the Schema that the value changed | 通知 Schema 值已改变
 		if (const UEdGraphSchema* Schema = GraphPinObj->GetSchema())
 		{
 			Schema->TrySetDefaultObject(*GraphPinObj, const_cast<UScriptStruct*>(SelectedFragment));
 		}
 
-		// 触发引脚值改变事件
+		// Fire the pin value changed event | 触发引脚值改变事件
 		if (GraphPinObj->GetOwningNode())
 		{
 			GraphPinObj->GetOwningNode()->PinDefaultValueChanged(GraphPinObj);
 		}
 
-		// 关闭下拉菜单
+		// Close the dropdown menu | 关闭下拉菜单
 		if (ComboButton.IsValid())
 		{
 			ComboButton->SetIsOpen(false);
@@ -115,11 +115,11 @@ FText SGraphPinMassFragmentType::GetSelectedFragmentText() const
 
 	if (CurrentFragment)
 	{
-		// 显示 Fragment 的名称
+		// Show the Fragment name | 显示 Fragment 的名称
 		return FText::FromString(CurrentFragment->GetName());
 	}
 
-	// 未选择时显示占位符
+	// Show a placeholder when nothing is selected | 未选择时显示占位符
 	return FText::FromString(TEXT("Select Fragment..."));
 }
 
@@ -129,7 +129,7 @@ FText SGraphPinMassFragmentType::GetSelectedFragmentTooltip() const
 
 	if (CurrentFragment)
 	{
-		// 显示完整的 Fragment 路径
+		// Show the full Fragment path | 显示完整的 Fragment 路径
 		return FText::FromString(CurrentFragment->GetPathName());
 	}
 
@@ -156,7 +156,7 @@ const UScriptStruct* SGraphPinMassFragmentType::GetCurrentlySelectedFragment() c
 
 void SGraphPinStructType::Construct(const FArguments& InArgs, UEdGraphPin* InGraphPinObj)
 {
-	// 调用基类的 Construct
+	// Call the base class Construct | 调用基类的 Construct
 	SGraphPin::Construct(SGraphPin::FArguments(), InGraphPinObj);
 }
 
@@ -164,7 +164,7 @@ void SGraphPinStructType::Construct(const FArguments& InArgs, UEdGraphPin* InGra
 
 TSharedRef<SWidget> SGraphPinStructType::GetDefaultValueWidget()
 {
-	// 创建下拉按钮，用于显示和选择 Struct
+	// Create a combo button to display and pick the Struct | 创建下拉按钮，用于显示和选择 Struct
 	return SAssignNew(ComboButton, SComboButton)
 		.OnGetMenuContent(this, &SGraphPinStructType::OnGetMenuContent)
 		.ContentPadding(FMargin(2.0f, 2.0f))
@@ -188,10 +188,10 @@ TSharedRef<SWidget> SGraphPinStructType::GetDefaultValueWidget()
 
 TSharedRef<SWidget> SGraphPinStructType::OnGetMenuContent()
 {
-	// 获取当前选中的 Struct
+	// Get the currently selected Struct | 获取当前选中的 Struct
 	const UScriptStruct* CurrentStruct = GetCurrentlySelectedStruct();
 
-	// 创建通用 Struct Picker
+	// Create a generic Struct Picker | 创建通用 Struct Picker
 	return SNew(SBox)
 		.MinDesiredWidth(480.f)
 		.MaxDesiredHeight(480.f)
@@ -208,26 +208,26 @@ void SGraphPinStructType::OnStructPicked(const UScriptStruct* SelectedStruct)
 {
 	if (GraphPinObj)
 	{
-		// 创建事务以支持撤销/重做
+		// Create a transaction to support undo/redo | 创建事务以支持撤销/重做
 		const FScopedTransaction Transaction(FText::FromString(TEXT("Change Struct Type")));
 		GraphPinObj->Modify();
 
-		// 设置新的 Struct 类型
+		// Set the new Struct type | 设置新的 Struct 类型
 		GraphPinObj->DefaultObject = const_cast<UScriptStruct*>(SelectedStruct);
 
-		// 通知 Schema 值已改变
+		// Notify the Schema that the value changed | 通知 Schema 值已改变
 		if (const UEdGraphSchema* Schema = GraphPinObj->GetSchema())
 		{
 			Schema->TrySetDefaultObject(*GraphPinObj, const_cast<UScriptStruct*>(SelectedStruct));
 		}
 
-		// 触发引脚值改变事件
+		// Fire the pin value changed event | 触发引脚值改变事件
 		if (GraphPinObj->GetOwningNode())
 		{
 			GraphPinObj->GetOwningNode()->PinDefaultValueChanged(GraphPinObj);
 		}
 
-		// 关闭下拉菜单
+		// Close the dropdown menu | 关闭下拉菜单
 		if (ComboButton.IsValid())
 		{
 			ComboButton->SetIsOpen(false);
@@ -241,11 +241,11 @@ FText SGraphPinStructType::GetSelectedStructText() const
 
 	if (CurrentStruct)
 	{
-		// 显示 Struct 的名称
+		// Show the Struct name | 显示 Struct 的名称
 		return FText::FromString(CurrentStruct->GetName());
 	}
 
-	// 未选择时显示占位符
+	// Show a placeholder when nothing is selected | 未选择时显示占位符
 	return FText::FromString(TEXT("Select Struct..."));
 }
 
@@ -255,7 +255,7 @@ FText SGraphPinStructType::GetSelectedStructTooltip() const
 
 	if (CurrentStruct)
 	{
-		// 显示完整的 Struct 路径
+		// Show the full Struct path | 显示完整的 Struct 路径
 		return FText::FromString(CurrentStruct->GetPathName());
 	}
 
@@ -288,7 +288,7 @@ bool FMassFragmentStructFilter::IsStructAllowed(
 		return false;
 	}
 
-	// 检查是否是允许的 Mass Fragment 类型
+	// Check whether it is an allowed Mass Fragment type | 检查是否是允许的 Mass Fragment 类型
 	return IsAllowedMassFragmentType(InFragment);
 }
 
@@ -298,9 +298,9 @@ bool FMassFragmentStructFilter::IsUnloadedStructAllowed(
 	TSharedRef<FStructViewerFilterFuncs> InFilterFuncs)
 {
 	// 未加载的结构体都是用户自定义结构体（User Defined Structs）
-	// 用户自定义结构体不支持继承，因此永远不可能是 Mass Fragment 的子类
-	// 所有的 Mass Fragment 都是 C++ 原生结构体，在启动时就会被加载
-	// 因此这里直接返回 false，过滤掉所有未加载的结构体
+	// User-defined structs support no inheritance, so they can never be a Mass Fragment subclass | 用户自定义结构体不支持继承，因此永远不可能是 Mass Fragment 的子类
+	// All Mass Fragments are C++ native structs loaded at startup | 所有的 Mass Fragment 都是 C++ 原生结构体，在启动时就会被加载
+	// Therefore return false here, filtering out all unloaded structs | 因此这里直接返回 false，过滤掉所有未加载的结构体
 	return false;
 }
 
@@ -313,13 +313,13 @@ bool FMassFragmentStructFilter::IsAllowedMassFragmentType(const UScriptStruct* I
 		return false;
 	}
 
-	// 获取 Mass Fragment 基类型
+	// Get the Mass Fragment base types | 获取 Mass Fragment 基类型
 	static const UScriptStruct* MassFragmentStruct = FMassFragment::StaticStruct();
 	static const UScriptStruct* MassChunkFragmentStruct = FMassChunkFragment::StaticStruct();
 	static const UScriptStruct* MassSharedFragmentStruct = FMassSharedFragment::StaticStruct();
 	static const UScriptStruct* MassConstSharedFragmentStruct = FMassConstSharedFragment::StaticStruct();
 
-	// 检查是否继承自这 4 种 Fragment 类型之一
+	// Check whether it inherits from one of these 4 Fragment types | 检查是否继承自这 4 种 Fragment 类型之一
 	const bool bIsMassFragment = InFragment->IsChildOf(MassFragmentStruct);
 	const bool bIsChunkFragment = InFragment->IsChildOf(MassChunkFragmentStruct);
 	const bool bIsSharedFragment = InFragment->IsChildOf(MassSharedFragmentStruct);
@@ -336,7 +336,7 @@ bool FMassFragmentStructFilter::IsAllowedMassFragmentType(const UScriptStruct* I
 
 void SGraphPinMassTagType::Construct(const FArguments& InArgs, UEdGraphPin* InGraphPinObj)
 {
-	// 调用基类的 Construct
+	// Call the base class Construct | 调用基类的 Construct
 	SGraphPin::Construct(SGraphPin::FArguments(), InGraphPinObj);
 }
 
@@ -344,7 +344,7 @@ void SGraphPinMassTagType::Construct(const FArguments& InArgs, UEdGraphPin* InGr
 
 TSharedRef<SWidget> SGraphPinMassTagType::GetDefaultValueWidget()
 {
-	// 创建下拉按钮，用于显示和选择 Tag
+	// Create a combo button to display and pick the Tag | 创建下拉按钮，用于显示和选择 Tag
 	return SAssignNew(ComboButton, SComboButton)
 		.OnGetMenuContent(this, &SGraphPinMassTagType::OnGetMenuContent)
 		.ContentPadding(FMargin(2.0f, 2.0f))
@@ -368,10 +368,10 @@ TSharedRef<SWidget> SGraphPinMassTagType::GetDefaultValueWidget()
 
 TSharedRef<SWidget> SGraphPinMassTagType::OnGetMenuContent()
 {
-	// 获取当前选中的 Tag
+	// Get the currently selected Tag | 获取当前选中的 Tag
 	const UScriptStruct* CurrentTag = GetCurrentlySelectedTag();
 
-	// 创建 Tag Picker (使用 SStructPicker + 自定义过滤器)
+	// Create a Tag Picker (uses SStructPicker + custom filter) | 创建 Tag Picker (使用 SStructPicker + 自定义过滤器)
 	return SNew(SBox)
 		.MinDesiredWidth(480.f)
 		.MaxDesiredHeight(480.f)
@@ -389,26 +389,26 @@ void SGraphPinMassTagType::OnTagPicked(const UScriptStruct* SelectedTag)
 {
 	if (GraphPinObj)
 	{
-		// 创建事务以支持撤销/重做
+		// Create a transaction to support undo/redo | 创建事务以支持撤销/重做
 		const FScopedTransaction Transaction(FText::FromString(TEXT("Change Tag Type")));
 		GraphPinObj->Modify();
 
-		// 设置新的 Tag 类型
+		// Set the new Tag type | 设置新的 Tag 类型
 		GraphPinObj->DefaultObject = const_cast<UScriptStruct*>(SelectedTag);
 
-		// 通知 Schema 值已改变
+		// Notify the Schema that the value changed | 通知 Schema 值已改变
 		if (const UEdGraphSchema* Schema = GraphPinObj->GetSchema())
 		{
 			Schema->TrySetDefaultObject(*GraphPinObj, const_cast<UScriptStruct*>(SelectedTag));
 		}
 
-		// 触发引脚值改变事件
+		// Fire the pin value changed event | 触发引脚值改变事件
 		if (GraphPinObj->GetOwningNode())
 		{
 			GraphPinObj->GetOwningNode()->PinDefaultValueChanged(GraphPinObj);
 		}
 
-		// 关闭下拉菜单
+		// Close the dropdown menu | 关闭下拉菜单
 		if (ComboButton.IsValid())
 		{
 			ComboButton->SetIsOpen(false);
@@ -422,11 +422,11 @@ FText SGraphPinMassTagType::GetSelectedTagText() const
 
 	if (CurrentTag)
 	{
-		// 显示 Tag 的名称
+		// Show the Tag name | 显示 Tag 的名称
 		return FText::FromString(CurrentTag->GetName());
 	}
 
-	// 未选择时显示占位符
+	// Show a placeholder when nothing is selected | 未选择时显示占位符
 	return FText::FromString(TEXT("Select Tag..."));
 }
 
@@ -436,7 +436,7 @@ FText SGraphPinMassTagType::GetSelectedTagTooltip() const
 
 	if (CurrentTag)
 	{
-		// 显示完整的 Tag 路径
+		// Show the full Tag path | 显示完整的 Tag 路径
 		return FText::FromString(CurrentTag->GetPathName());
 	}
 
@@ -469,7 +469,7 @@ bool FMassTagStructFilter::IsStructAllowed(
 		return false;
 	}
 
-	// 检查是否是允许的 Mass Tag 类型
+	// Check whether it is an allowed Mass Tag type | 检查是否是允许的 Mass Tag 类型
 	return IsAllowedMassTagType(InTag);
 }
 
@@ -479,9 +479,9 @@ bool FMassTagStructFilter::IsUnloadedStructAllowed(
 	TSharedRef<FStructViewerFilterFuncs> InFilterFuncs)
 {
 	// 未加载的结构体都是用户自定义结构体（User Defined Structs）
-	// 用户自定义结构体不支持继承，因此永远不可能是 Mass Tag 的子类
-	// 所有的 Mass Tag 都是 C++ 原生结构体，在启动时就会被加载
-	// 因此这里直接返回 false，过滤掉所有未加载的结构体
+	// User-defined structs support no inheritance, so they can never be a Mass Tag subclass | 用户自定义结构体不支持继承，因此永远不可能是 Mass Tag 的子类
+	// All Mass Tags are C++ native structs loaded at startup | 所有的 Mass Tag 都是 C++ 原生结构体，在启动时就会被加载
+	// Therefore return false here, filtering out all unloaded structs | 因此这里直接返回 false，过滤掉所有未加载的结构体
 	return false;
 }
 
@@ -494,10 +494,10 @@ bool FMassTagStructFilter::IsAllowedMassTagType(const UScriptStruct* InTag) cons
 		return false;
 	}
 
-	// 获取 Mass Tag 基类型
+	// Get the Mass Tag base type | 获取 Mass Tag 基类型
 	static const UScriptStruct* MassTagStruct = FMassTag::StaticStruct();
 
-	// 检查是否继承自 FMassTag
+	// Check whether it inherits from FMassTag | 检查是否继承自 FMassTag
 	return InTag->IsChildOf(MassTagStruct);
 }
 

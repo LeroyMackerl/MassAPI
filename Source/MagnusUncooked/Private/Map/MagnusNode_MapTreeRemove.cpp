@@ -1,10 +1,6 @@
+// Copyright 2026 Ember. All Rights Reserved.
+
 #if WITH_EDITOR
-
-
-/*
-* Magnus Nodes
-* Author: Ember, All Rights Reserved.
-*/
 
 #include "Map/MagnusNode_MapTreeRemove.h"
 
@@ -91,33 +87,33 @@ TSharedPtr<SWidget> UMagnusNode_MapTreeRemove::CreateNodeImage() const
 
 void UMagnusNode_MapTreeRemove::AllocateDefaultPins()
 {
-	// 创建执行引脚（所有模式都有）
+	// Create the exec pins (present in all modes) | 创建执行引脚（所有模式都有）
 	CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Exec, UEdGraphSchema_K2::PN_Execute);
 	CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Exec, UEdGraphSchema_K2::PN_Then);
 
-	// 创建TargetMap引脚（所有模式都有，包括NoContainer）
+	// Create the TargetMap pin (all modes, including NoContainer) | 创建TargetMap引脚（所有模式都有，包括NoContainer）
 	UEdGraphNode::FCreatePinParams PinParams;
 	UEdGraphPin* MapPin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Wildcard, InputMapPinName(), PinParams);
 	MapPin->PinType.ContainerType = EPinContainerType::Map;
 
-	// 在UE5.4中，使用这种方式设置Map的键值类型
+	// In UE5.4, this is how the Map key/value types are set | 在UE5.4中，使用这种方式设置Map的键值类型
 	FEdGraphTerminalType WildcardType;
 	WildcardType.TerminalCategory = UEdGraphSchema_K2::PC_Wildcard;
 	MapPin->PinType.PinValueType = WildcardType;
 	MapPin->PinType.PinValueType.TerminalCategory = UEdGraphSchema_K2::PC_Wildcard;
 
-	// 设置引脚友好名称
+	// Set the pin friendly name | 设置引脚友好名称
 	MapPin->PinFriendlyName = FText::FromString(TEXT("Target"));
 
-	// 只有在非NoContainer模式下才创建数据引脚
+	// Data pins are only created in non-NoContainer modes | 只有在非NoContainer模式下才创建数据引脚
 	if (ContainerType != EMapTreeContainerType::NoContainer)
 	{
-		// 创建 Key 输入引脚
+		// Create the Key input pin | 创建 Key 输入引脚
 		UEdGraphPin* KeyPin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Wildcard, InputKeyPinName());
 		KeyPin->PinType.ContainerType = EPinContainerType::None;
 		KeyPin->PinFriendlyName = FText::FromString(TEXT("Key"));
 
-		// 创建 SubKey 输入引脚（仅Map模式）
+		// Create the SubKey input pin (Map mode only) | 创建 SubKey 输入引脚（仅Map模式）
 		if (ContainerType == EMapTreeContainerType::Map)
 		{
 			UEdGraphPin* SubKeyPin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Wildcard, InputSubKeyPinName());
@@ -125,7 +121,7 @@ void UMagnusNode_MapTreeRemove::AllocateDefaultPins()
 			SubKeyPin->PinFriendlyName = FText::FromString(TEXT("SubKey"));
 		}
 
-		// 创建 Value 输入引脚（Array 和 Set 需要）
+		// Create the Value input pin (needed by Array and Set) | 创建 Value 输入引脚（Array 和 Set 需要）
 		if (ContainerType == EMapTreeContainerType::Array || ContainerType == EMapTreeContainerType::Set)
 		{
 			UEdGraphPin* ValuePin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Wildcard, InputItemPinName());
@@ -161,13 +157,13 @@ void UMagnusNode_MapTreeRemove::PinConnectionListChanged(UEdGraphPin* Pin)
 {
 	Super::PinConnectionListChanged(Pin);
 
-	// 如果是 Map 引脚被改变
+	// If the Map pin is the one that changed | 如果是 Map 引脚被改变
 	if (Pin && Pin->PinName == InputMapPinName())
 	{
-		// 如果 Map 引脚有连接
+		// If the Map pin is connected | 如果 Map 引脚有连接
 		if (Pin->LinkedTo.Num() > 0)
 		{
-			// 自动设置 MemberReference.StructType
+			// Auto-set MemberReference.StructType | 自动设置 MemberReference.StructType
 			const FEdGraphPinType& MapPinType = Pin->LinkedTo[0]->PinType;
 			if (MapPinType.ContainerType == EPinContainerType::Map &&
 				MapPinType.PinValueType.TerminalCategory == UEdGraphSchema_K2::PC_Struct)
@@ -175,10 +171,10 @@ void UMagnusNode_MapTreeRemove::PinConnectionListChanged(UEdGraphPin* Pin)
 				UScriptStruct* StructType = Cast<UScriptStruct>(MapPinType.PinValueType.TerminalSubCategoryObject.Get());
 				if (StructType)
 				{
-					// 设置 StructType（触发自定义面板更新）
+					// Set StructType (triggers the custom panel update) | 设置 StructType（触发自定义面板更新）
 					MemberReference.StructType = StructType;
 
-					// 如果 MemberReference 已经有 MemberPath，验证它是否仍然有效
+					// If MemberReference already has a MemberPath, verify it is still valid | 如果 MemberReference 已经有 MemberPath，验证它是否仍然有效
 					if (!MemberReference.MemberPath.IsEmpty())
 					{
 						FProperty* Property = StructMemberHelper::FindPropertyBySinglePath(
@@ -186,7 +182,7 @@ void UMagnusNode_MapTreeRemove::PinConnectionListChanged(UEdGraphPin* Pin)
 							MemberReference.MemberPath
 						);
 
-						// 如果找不到该成员，清空 MemberPath
+						// If the member cannot be found, clear MemberPath | 如果找不到该成员，清空 MemberPath
 						if (!Property)
 						{
 							MemberReference.MemberPath.Empty();
@@ -198,7 +194,7 @@ void UMagnusNode_MapTreeRemove::PinConnectionListChanged(UEdGraphPin* Pin)
 		}
 		else
 		{
-			// 如果 Map 引脚没有连接，断开其他引脚并重置
+			// If the Map pin is not connected, break the other pins' links and reset | 如果 Map 引脚没有连接，断开其他引脚并重置
 			if (UEdGraphPin* KeyPin = FindPin(InputKeyPinName()))
 			{
 				KeyPin->BreakAllPinLinks();
@@ -214,13 +210,13 @@ void UMagnusNode_MapTreeRemove::PinConnectionListChanged(UEdGraphPin* Pin)
 				ValuePin->BreakAllPinLinks();
 			}
 
-			// 重置 MemberReference
+			// Reset MemberReference | 重置 MemberReference
 			MemberReference.Reset();
 			ContainerType = EMapTreeContainerType::NoContainer;
 		}
 	}
 
-	// 更新引脚类型
+	// Update pin types | 更新引脚类型
 	PropagatePinType();
 }
 
@@ -234,35 +230,35 @@ void UMagnusNode_MapTreeRemove::NotifyPinConnectionListChanged(UEdGraphPin* Pin)
 
 bool UMagnusNode_MapTreeRemove::IsConnectionDisallowed(const UEdGraphPin* MyPin, const UEdGraphPin* OtherPin, FString& OutReason) const
 {
-	// 先检查参数有效性
+	// Validate parameters first | 先检查参数有效性
 	if (!MyPin || !OtherPin)
 	{
 		return false;
 	}
 
-	// 如果是 Map 引脚，执行 Map 相关的检查
+	// If it is the Map pin, run the Map-related checks | 如果是 Map 引脚，执行 Map 相关的检查
 	if (MyPin->PinName == InputMapPinName())
 	{
-		// Map 类型检查
+		// Map type check | Map 类型检查
 		if (OtherPin->PinType.ContainerType != EPinContainerType::Map)
 		{
-			OutReason = TEXT("目标引脚必须是Map类型");
+			OutReason = TEXT("Target pin must be a Map type | 目标引脚必须是Map类型");
 			return true;
 		}
 
-		// Value 类型检查
+		// Value type check | Value 类型检查
 		if (OtherPin->PinType.PinValueType.TerminalCategory != UEdGraphSchema_K2::PC_Struct)
 		{
-			OutReason = TEXT("Map的Value必须是结构体类型");
+			OutReason = TEXT("Map Value must be a struct type | Map的Value必须是结构体类型");
 			return true;
 		}
 
-		// 结构体成员检查（仅在非NoContainer模式下检查）
+		// Struct member check (only in non-NoContainer modes) | 结构体成员检查（仅在非NoContainer模式下检查）
 		if (ContainerType != EMapTreeContainerType::NoContainer)
 		{
 			if (const UScriptStruct* StructType = Cast<UScriptStruct>(OtherPin->PinType.PinValueType.TerminalSubCategoryObject.Get()))
 			{
-				// 新版本：检查结构体中是否至少有一个匹配类型的容器成员
+				// New version: check the struct has at least one container member of the matching type | 新版本：检查结构体中是否至少有一个匹配类型的容器成员
 				bool bHasValidMember = false;
 
 				for (TFieldIterator<FProperty> PropIt(StructType); PropIt; ++PropIt)
@@ -282,7 +278,7 @@ bool UMagnusNode_MapTreeRemove::IsConnectionDisallowed(const UEdGraphPin* MyPin,
 							bIsValidType = Property->IsA<FSetProperty>();
 							break;
 						case EMapTreeContainerType::NoContainer:
-							// NoContainer 模式不应该进入这个分支，但为了避免编译警告
+							// NoContainer mode should never reach this branch, but this avoids a compiler warning | NoContainer 模式不应该进入这个分支，但为了避免编译警告
 							bIsValidType = false;
 							break;
 					}
@@ -299,17 +295,17 @@ bool UMagnusNode_MapTreeRemove::IsConnectionDisallowed(const UEdGraphPin* MyPin,
 					switch (ContainerType)
 					{
 						case EMapTreeContainerType::Array:
-							OutReason = TEXT("结构体中必须包含至少一个Array类型的成员");
+							OutReason = TEXT("Struct must contain at least one Array member | 结构体中必须包含至少一个Array类型的成员");
 							break;
 						case EMapTreeContainerType::Map:
-							OutReason = TEXT("结构体中必须包含至少一个Map类型的成员");
+							OutReason = TEXT("Struct must contain at least one Map member | 结构体中必须包含至少一个Map类型的成员");
 							break;
 						case EMapTreeContainerType::Set:
-							OutReason = TEXT("结构体中必须包含至少一个Set类型的成员");
+							OutReason = TEXT("Struct must contain at least one Set member | 结构体中必须包含至少一个Set类型的成员");
 							break;
 						case EMapTreeContainerType::NoContainer:
-							// NoContainer 模式不应该进入这个分支
-							OutReason = TEXT("未选择容器类型");
+							// NoContainer mode should never reach this branch | NoContainer 模式不应该进入这个分支
+							OutReason = TEXT("No container type selected | 未选择容器类型");
 							break;
 					}
 					return true;
@@ -319,60 +315,60 @@ bool UMagnusNode_MapTreeRemove::IsConnectionDisallowed(const UEdGraphPin* MyPin,
 		return false;
 	}
 
-	// 如果是 Key、SubKey 或 Value 引脚，检查 Map 是否已连接
+	// For the Key, SubKey or Value pin, check that Map is connected | 如果是 Key、SubKey 或 Value 引脚，检查 Map 是否已连接
 	if (MyPin->PinName == InputKeyPinName() || MyPin->PinName == InputSubKeyPinName() || MyPin->PinName == InputItemPinName())
 	{
 		UEdGraphPin* MapPin = FindPin(InputMapPinName());
-		// 确保 MapPin 存在
+		// Ensure MapPin exists | 确保 MapPin 存在
 		if (!MapPin)
 		{
-			return true; // 如果 MapPin 不存在，禁止连接
+			return true; // If MapPin is missing, disallow the connection | 如果 MapPin 不存在，禁止连接
 		}
 
-		// 检查 Map 是否已连接
+		// Check whether Map is connected | 检查 Map 是否已连接
 		bool bMapConnected = MapPin->LinkedTo.Num() > 0;
 
-		// 如果 Map 未连接，禁止连接 Key、SubKey 和 Value
+		// If Map is not connected, disallow connecting Key, SubKey and Value | 如果 Map 未连接，禁止连接 Key、SubKey 和 Value
 		if (!bMapConnected)
 		{
-			OutReason = TEXT("必须先连接Map引脚");
+			OutReason = TEXT("Connect the Map pin first | 必须先连接Map引脚");
 			return true;
 		}
 
-		// 如果是 Key 引脚
+		// If it is the Key pin | 如果是 Key 引脚
 		if (MyPin->PinName == InputKeyPinName())
 		{
-			// Map 已连接，检查类型匹配
+			// Map is connected; check type match | Map 已连接，检查类型匹配
 			FEdGraphPinType KeyType = GetKeyPinType();
 			if (KeyType.PinCategory != UEdGraphSchema_K2::PC_Wildcard &&
 				KeyType.PinCategory != OtherPin->PinType.PinCategory)
 			{
-				OutReason = TEXT("Key类型不匹配");
+				OutReason = TEXT("Key type mismatch | Key类型不匹配");
 				return true;
 			}
 		}
 
-		// 如果是 SubKey 引脚
+		// If it is the SubKey pin | 如果是 SubKey 引脚
 		if (MyPin->PinName == InputSubKeyPinName())
 		{
-			// Map 已连接，检查类型匹配
+			// Map is connected; check type match | Map 已连接，检查类型匹配
 			FEdGraphPinType SubKeyType = GetSubKeyPinType();
 			if (SubKeyType.PinCategory != UEdGraphSchema_K2::PC_Wildcard &&
 				SubKeyType.PinCategory != OtherPin->PinType.PinCategory)
 			{
-				OutReason = TEXT("SubKey类型不匹配");
+				OutReason = TEXT("SubKey type mismatch | SubKey类型不匹配");
 				return true;
 			}
 		}
 
-		// 如果是 Value 引脚
+		// If it is the Value pin | 如果是 Value 引脚
 		if (MyPin->PinName == InputItemPinName())
 		{
 			FEdGraphPinType ValueType = GetItemPinType();
 			if (ValueType.PinCategory != UEdGraphSchema_K2::PC_Wildcard &&
 				ValueType.PinCategory != OtherPin->PinType.PinCategory)
 			{
-				OutReason = TEXT("Value类型不匹配");
+				OutReason = TEXT("Value type mismatch | Value类型不匹配");
 				return true;
 			}
 		}
@@ -388,15 +384,15 @@ FEdGraphPinType UMagnusNode_MapTreeRemove::GetKeyPinType() const
 	FEdGraphPinType PinType;
 	PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
 
-	// 获取Map引脚
+	// Get the Map pin | 获取Map引脚
 	UEdGraphPin* MapPin = FindPin(InputMapPinName());
 	if (MapPin && MapPin->LinkedTo.Num() > 0)
 	{
-		// 从连接的Map引脚获取类型信息
+		// Get type info from the connected Map pin | 从连接的Map引脚获取类型信息
 		const FEdGraphPinType& MapPinType = MapPin->LinkedTo[0]->PinType;
 		if (MapPinType.ContainerType == EPinContainerType::Map)
 		{
-			// 直接使用Map的键类型（KeyPinType）来设置
+			// Set it directly from the Map's key type (KeyPinType) | 直接使用Map的键类型（KeyPinType）来设置
 			PinType.PinCategory = MapPinType.PinCategory;
 			PinType.PinSubCategory = MapPinType.PinSubCategory;
 			PinType.PinSubCategoryObject = MapPinType.PinSubCategoryObject;
@@ -412,16 +408,16 @@ FEdGraphPinType UMagnusNode_MapTreeRemove::GetSubKeyPinType() const
 	FEdGraphPinType PinType;
 	PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
 
-	// 如果 MemberReference 有效，使用它来查找属性
+	// If MemberReference is valid, use it to find the property | 如果 MemberReference 有效，使用它来查找属性
 	if (MemberReference.IsValid())
 	{
-		// 使用 StructMemberHelper 查找属性
+		// Find the property via StructMemberHelper | 使用 StructMemberHelper 查找属性
 		FProperty* Property = StructMemberHelper::FindPropertyBySinglePath(
 			MemberReference.StructType,
 			MemberReference.MemberPath
 		);
 
-		// 如果找到了且是Map属性，获取其Key类型
+		// If found and it is a Map property, get its Key type | 如果找到了且是Map属性，获取其Key类型
 		if (Property && Property->IsA<FMapProperty>())
 		{
 			if (FMapProperty* MapProperty = CastField<FMapProperty>(Property))
@@ -440,10 +436,10 @@ FEdGraphPinType UMagnusNode_MapTreeRemove::GetItemPinType() const
 	FEdGraphPinType PinType;
 	PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
 
-	// 如果 MemberReference 有效，使用它来查找属性
+	// If MemberReference is valid, use it to find the property | 如果 MemberReference 有效，使用它来查找属性
 	if (MemberReference.IsValid())
 	{
-		// 使用 StructMemberHelper 查找属性
+		// Find the property via StructMemberHelper | 使用 StructMemberHelper 查找属性
 		FProperty* Property = StructMemberHelper::FindPropertyBySinglePath(
 			MemberReference.StructType,
 			MemberReference.MemberPath
@@ -453,7 +449,7 @@ FEdGraphPinType UMagnusNode_MapTreeRemove::GetItemPinType() const
 		{
 			const UEdGraphSchema_K2* Schema = GetDefault<UEdGraphSchema_K2>();
 
-			// 根据容器类型获取内部元素类型
+			// Get the inner element type according to the container type | 根据容器类型获取内部元素类型
 			if (ContainerType == EMapTreeContainerType::Array && Property->IsA<FArrayProperty>())
 			{
 				if (FArrayProperty* ArrayProperty = CastField<FArrayProperty>(Property))
@@ -488,7 +484,7 @@ void UMagnusNode_MapTreeRemove::PropagatePinType()
 	UEdGraphPin* SubKeyPin = FindPin(InputSubKeyPinName());
 	UEdGraphPin* ValuePin = FindPin(InputItemPinName());
 
-	// 如果 Map 引脚有连接
+	// If the Map pin is connected | 如果 Map 引脚有连接
 	if (MapPin && MapPin->LinkedTo.Num() > 0)
 	{
 		const FEdGraphPinType& MapPinType = MapPin->LinkedTo[0]->PinType;
@@ -497,7 +493,7 @@ void UMagnusNode_MapTreeRemove::PropagatePinType()
 			MapPin->PinType = MapPinType;
 		}
 
-		// 使用GetKeyPinType和GetItemPinType获取类型
+		// Resolve types via GetKeyPinType and GetItemPinType | 使用GetKeyPinType和GetItemPinType获取类型
 		if (KeyPin && KeyPin->PinType.PinCategory == UEdGraphSchema_K2::PC_Wildcard)
 		{
 			KeyPin->PinType = GetKeyPinType();
@@ -515,18 +511,18 @@ void UMagnusNode_MapTreeRemove::PropagatePinType()
 	}
 	else
 	{
-		// 重置为Wildcard类型
+		// Reset to Wildcard type | 重置为Wildcard类型
 		if (MapPin)
 		{
 			MapPin->PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
 			MapPin->PinType.ContainerType = EPinContainerType::Map;
 
-			// 重要：重置Map的键值类型
+			// Important: also reset the Map key/value types | 重要：重置Map的键值类型
 			FEdGraphTerminalType WildcardTerminal;
 			WildcardTerminal.TerminalCategory = UEdGraphSchema_K2::PC_Wildcard;
 			MapPin->PinType.PinValueType = WildcardTerminal;
 
-			// 清除可能残留的类型信息
+			// Clear any leftover type info | 清除可能残留的类型信息
 			MapPin->PinType.PinSubCategoryObject = nullptr;
 			MapPin->PinType.PinSubCategory = NAME_None;
 		}
@@ -571,17 +567,17 @@ void UMagnusNode_MapTreeRemove::PostEditChangeProperty(FPropertyChangedEvent& Pr
 	{
 		FName PropertyName = PropertyChangedEvent.Property->GetFName();
 
-		// 获取顶层属性名（用于检测 MemberReference 的子属性变化）
+		// Get the top-level property name (to detect MemberReference sub-property changes) | 获取顶层属性名（用于检测 MemberReference 的子属性变化）
 		FName MemberPropertyName = NAME_None;
 		if (PropertyChangedEvent.MemberProperty)
 		{
 			MemberPropertyName = PropertyChangedEvent.MemberProperty->GetFName();
 		}
 
-		// 如果修改的是ContainerType属性
+		// If the ContainerType property was changed | 如果修改的是ContainerType属性
 		if (PropertyName == GET_MEMBER_NAME_CHECKED(UMagnusNode_MapTreeRemove, ContainerType))
 		{
-			// 如果切换到NoContainer，需要断开非Map引脚
+			// When switching to NoContainer, the non-Map pins must be disconnected | 如果切换到NoContainer，需要断开非Map引脚
 			if (ContainerType == EMapTreeContainerType::NoContainer)
 			{
 				if (UEdGraphPin* KeyPin = FindPin(InputKeyPinName()))
@@ -598,15 +594,15 @@ void UMagnusNode_MapTreeRemove::PostEditChangeProperty(FPropertyChangedEvent& Pr
 				}
 			}
 
-			// 重置MemberReference（容器类型变了，之前的成员可能不适用）
+			// Reset MemberReference (container type changed; the previous member may no longer apply) | 重置MemberReference（容器类型变了，之前的成员可能不适用）
 			MemberReference.Reset();
 
-			// 重建节点
+			// Reconstruct the node | 重建节点
 			ReconstructNode();
 		}
 
-		// 如果修改的是MemberReference的子属性（MemberPath 或 StructType）
-		// 或者顶层属性是 MemberReference
+		// If a MemberReference sub-property changed (MemberPath or StructType) | 如果修改的是MemberReference的子属性（MemberPath 或 StructType）
+		// or the top-level property is MemberReference | 或者顶层属性是 MemberReference
 		bool bIsMemberReferenceChanged =
 			(MemberPropertyName == GET_MEMBER_NAME_CHECKED(UMagnusNode_MapTreeRemove, MemberReference)) ||
 			(PropertyName == GET_MEMBER_NAME_CHECKED(FStructMemberReference, MemberPath)) ||
@@ -614,10 +610,10 @@ void UMagnusNode_MapTreeRemove::PostEditChangeProperty(FPropertyChangedEvent& Pr
 
 		if (bIsMemberReferenceChanged)
 		{
-			// 自动检测 ContainerType
+			// Auto-detect ContainerType | 自动检测 ContainerType
 			if (MemberReference.IsValid())
 			{
-				// 使用 StructMemberHelper 查找属性
+				// Find the property via StructMemberHelper | 使用 StructMemberHelper 查找属性
 				FProperty* Property = StructMemberHelper::FindPropertyBySinglePath(
 					MemberReference.StructType,
 					MemberReference.MemberPath
@@ -625,7 +621,7 @@ void UMagnusNode_MapTreeRemove::PostEditChangeProperty(FPropertyChangedEvent& Pr
 
 				if (Property)
 				{
-					// 找到匹配的成员，自动检测其类型
+					// Matching member found; auto-detect its type | 找到匹配的成员，自动检测其类型
 					if (Property->IsA<FArrayProperty>())
 					{
 						ContainerType = EMapTreeContainerType::Array;
@@ -643,19 +639,19 @@ void UMagnusNode_MapTreeRemove::PostEditChangeProperty(FPropertyChangedEvent& Pr
 						ContainerType = EMapTreeContainerType::NoContainer;
 					}
 
-					// 重建节点以应用新的ContainerType
+					// Reconstruct the node to apply the new ContainerType | 重建节点以应用新的ContainerType
 					ReconstructNode();
 				}
 				else
 				{
-					// 安全检查：如果没有找到匹配的成员，设置为NoContainer
+					// Safety check: if no matching member is found, fall back to NoContainer | 安全检查：如果没有找到匹配的成员，设置为NoContainer
 					ContainerType = EMapTreeContainerType::NoContainer;
 					ReconstructNode();
 				}
 			}
 			else
 			{
-				// MemberReference无效，重置为NoContainer
+				// MemberReference invalid; reset to NoContainer | MemberReference无效，重置为NoContainer
 				if (ContainerType != EMapTreeContainerType::NoContainer)
 				{
 					ContainerType = EMapTreeContainerType::NoContainer;
@@ -663,7 +659,7 @@ void UMagnusNode_MapTreeRemove::PostEditChangeProperty(FPropertyChangedEvent& Pr
 				}
 			}
 
-			// 刷新引脚类型
+			// Refresh pin types | 刷新引脚类型
 			PropagatePinType();
 			GetGraph()->NotifyGraphChanged();
 		}
@@ -692,19 +688,19 @@ HNCH_StartExpandNode(UMagnusNode_MapTreeRemove)
 
 	virtual void Compile() override
 	{
-		// 安全检查：如果 MemberReference 无效，报错
+		// Safety check: report an error if MemberReference is invalid | 安全检查：如果 MemberReference 无效，报错
 		if (!OwnerNode->MemberReference.IsValid() || OwnerNode->ContainerType == EMapTreeContainerType::NoContainer)
 		{
 			CompilerContext.MessageLog.Error(
-				*NSLOCTEXT("K2Node", "MapTreeRemove_InvalidMember", "MapTreeRemove: 请先选择一个有效的结构体成员！").ToString(),
+				*NSLOCTEXT("K2Node", "MapTreeRemove_InvalidMember", "MapTreeRemove: select a valid struct member first! | MapTreeRemove: 请先选择一个有效的结构体成员！").ToString(),
 				OwnerNode
 			);
-			// 仍然连接执行流，避免蓝图编译失败
+			// Still link the exec flow so Blueprint compilation does not fail | 仍然连接执行流，避免蓝图编译失败
 			Link(ProxyExecPin(), ProxyThenPin());
 			return;
 		}
 
-		// 根据容器类型执行完整的编译流程
+		// Run the full compile flow according to the container type | 根据容器类型执行完整的编译流程
 		switch (OwnerNode->ContainerType)
 		{
 
@@ -712,18 +708,18 @@ HNCH_StartExpandNode(UMagnusNode_MapTreeRemove)
 			{
 				// ========== Array 完整处理流程 ==========
 
-				// 1. 创建 MapTree_RemoveArrayItem 函数节点
+				// 1. Create the MapTree_RemoveArrayItem function node | 1. 创建 MapTree_RemoveArrayItem 函数节点
 				UK2Node_CallFunction* CallNode = HNCH_SpawnFunctionNode(UMagnusFuncLib_MapTree, MapTree_RemoveArrayItem);
 
-				// 2. 连接执行引脚
+				// 2. Connect the exec pins | 2. 连接执行引脚
 				Link(ProxyExecPin(), ExecPin(CallNode));
 				Link(ThenPin(CallNode), ProxyThenPin());
 
-				// 3. 连接数据引脚：TargetMap, Key, MemberName, Item
+				// 3. Connect the data pins: TargetMap, Key, MemberName, Item | 3. 连接数据引脚：TargetMap, Key, MemberName, Item
 				Link(ProxyPin(OwnerNode->InputMapPinName()), FunctionInputPin(CallNode, "TargetMap"));
 				Link(ProxyPin(OwnerNode->InputKeyPinName()), FunctionInputPin(CallNode, "Key"));
 
-				// 设置 MemberName 默认值
+				// Set the MemberName default value | 设置 MemberName 默认值
 				FString MemberNameValue = OwnerNode->MemberReference.MemberPath;
 				if (!MemberNameValue.IsEmpty())
 				{
@@ -733,7 +729,7 @@ HNCH_StartExpandNode(UMagnusNode_MapTreeRemove)
 					}
 				}
 
-				// Array 特定：连接 Item 参数
+				// Array-specific: connect the Item argument | Array 特定：连接 Item 参数
 				Link(ProxyPin(OwnerNode->InputItemPinName()), FunctionInputPin(CallNode, "Item"));
 
 				break;
@@ -743,18 +739,18 @@ HNCH_StartExpandNode(UMagnusNode_MapTreeRemove)
 			{
 				// ========== Set 完整处理流程 ==========
 
-				// 1. 创建 MapTree_RemoveSetItem 函数节点
+				// 1. Create the MapTree_RemoveSetItem function node | 1. 创建 MapTree_RemoveSetItem 函数节点
 				UK2Node_CallFunction* CallNode = HNCH_SpawnFunctionNode(UMagnusFuncLib_MapTree, MapTree_RemoveSetItem);
 
-				// 2. 连接执行引脚
+				// 2. Connect the exec pins | 2. 连接执行引脚
 				Link(ProxyExecPin(), ExecPin(CallNode));
 				Link(ThenPin(CallNode), ProxyThenPin());
 
-				// 3. 连接数据引脚：TargetMap, Key, MemberName, Item
+				// 3. Connect the data pins: TargetMap, Key, MemberName, Item | 3. 连接数据引脚：TargetMap, Key, MemberName, Item
 				Link(ProxyPin(OwnerNode->InputMapPinName()), FunctionInputPin(CallNode, "TargetMap"));
 				Link(ProxyPin(OwnerNode->InputKeyPinName()), FunctionInputPin(CallNode, "Key"));
 
-				// 设置 MemberName 默认值
+				// Set the MemberName default value | 设置 MemberName 默认值
 				FString MemberNameValue = OwnerNode->MemberReference.MemberPath;
 				if (!MemberNameValue.IsEmpty())
 				{
@@ -764,7 +760,7 @@ HNCH_StartExpandNode(UMagnusNode_MapTreeRemove)
 					}
 				}
 
-				// Set 特定：连接 Item 参数
+				// Set-specific: connect the Item argument | Set 特定：连接 Item 参数
 				Link(ProxyPin(OwnerNode->InputItemPinName()), FunctionInputPin(CallNode, "Item"));
 
 				break;
@@ -774,18 +770,18 @@ HNCH_StartExpandNode(UMagnusNode_MapTreeRemove)
 			{
 				// ========== Map 完整处理流程 ==========
 
-				// 1. 创建 MapTree_RemoveMapItem 函数节点
+				// 1. Create the MapTree_RemoveMapItem function node | 1. 创建 MapTree_RemoveMapItem 函数节点
 				UK2Node_CallFunction* CallNode = HNCH_SpawnFunctionNode(UMagnusFuncLib_MapTree, MapTree_RemoveMapItem);
 
-				// 2. 连接执行引脚
+				// 2. Connect the exec pins | 2. 连接执行引脚
 				Link(ProxyExecPin(), ExecPin(CallNode));
 				Link(ThenPin(CallNode), ProxyThenPin());
 
-				// 3. 连接数据引脚：TargetMap, Key, MemberName, SubKey
+				// 3. Connect the data pins: TargetMap, Key, MemberName, SubKey | 3. 连接数据引脚：TargetMap, Key, MemberName, SubKey
 				Link(ProxyPin(OwnerNode->InputMapPinName()), FunctionInputPin(CallNode, "TargetMap"));
 				Link(ProxyPin(OwnerNode->InputKeyPinName()), FunctionInputPin(CallNode, "Key"));
 
-				// 设置 MemberName 默认值
+				// Set the MemberName default value | 设置 MemberName 默认值
 				FString MemberNameValue = OwnerNode->MemberReference.MemberPath;
 				if (!MemberNameValue.IsEmpty())
 				{
@@ -795,7 +791,7 @@ HNCH_StartExpandNode(UMagnusNode_MapTreeRemove)
 					}
 				}
 
-				// Map 特定：连接 SubKey 参数（注意：Remove 不需要 Value）
+				// Map-specific: connect the SubKey argument (note: Remove does not need Value) | Map 特定：连接 SubKey 参数（注意：Remove 不需要 Value）
 				Link(ProxyPin(OwnerNode->InputSubKeyPinName()), FunctionInputPin(CallNode, "SubKey"));
 
 				break;
@@ -804,7 +800,7 @@ HNCH_StartExpandNode(UMagnusNode_MapTreeRemove)
 			case EMapTreeContainerType::NoContainer:
 			default:
 			{
-				// 不应该到达这里，因为前面已经检查过了
+				// Should not be reachable, it was already checked above | 不应该到达这里，因为前面已经检查过了
 				Link(ProxyExecPin(), ProxyThenPin());
 				break;
 			}

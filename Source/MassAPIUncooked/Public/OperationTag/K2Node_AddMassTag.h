@@ -34,6 +34,12 @@ public:
 	virtual bool IsNodePure() const override { return false; }
 	virtual bool ShouldShowNodeProperties() const override { return true; }
 
+	//———————— WorldContext.Pin																					————
+
+	/** Show an optional WorldContext input pin (off by default; when checked the pin appears and is wired through to the internal calls) | 显示可选的 WorldContext 输入引脚（默认关闭；勾选后出现并透传到内部调用） */
+	UPROPERTY(EditAnywhere, Category = "WorldContext", DisplayName = "Show World Context Pin")
+	bool bShowWorldContext = false;
+
 	//———————— Node.Appearance																————
 
 	virtual FText GetNodeTitle(ENodeTitleType::Type TitleType) const override;
@@ -64,10 +70,10 @@ public:
 
 	//================ DataSource.Access													========
 
-	// 缓存的DataSource类型
+	// Cached DataSource type | 缓存的DataSource类型
 	EMassFragmentSourceDataType CachedDataSourceType = EMassFragmentSourceDataType::None;
 
-	// 更新DataSource类型（从引脚类型推断）
+	// Update the DataSource type (inferred from the pin type) | 更新DataSource类型（从引脚类型推断）
 	void UpdateDataSourceType();
 
 	//================ Tag.Access															========

@@ -14,6 +14,8 @@
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "KismetCompiler.h"
 #include "NodeCompiler/Magnus_HyperNodeCompilerHandler.h"
+
+#include "MassAPIWorldContextPin.h"
 #include "K2Node_CallFunction.h"
 #include "K2Node_TemporaryVariable.h"
 #include "K2Node_ExecutionSequence.h"
@@ -135,6 +137,12 @@ void UK2Node_RemoveMassTag::AllocateDefaultPins()
 	// Create Deferred Pin
 	UEdGraphPin* DeferredPin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Boolean, DeferredPinName());
 	DeferredPin->DefaultValue = TEXT("false");
+
+	// Optional WorldContext pass-through pin | 可选 WorldContext 透传引脚
+	if (bShowWorldContext)
+	{
+		MassAPIWorldContext::CreateOn(this);
+	}
 
 	Super::AllocateDefaultPins();
 	UpdateDataSourceType();
@@ -436,7 +444,18 @@ UScriptStruct* UK2Node_RemoveMassTag::GetTagStructFromOldPins(const TArray<UEdGr
 
 void UK2Node_RemoveMassTag::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
+	if (PropertyChangedEvent.Property && PropertyChangedEvent.Property->GetFName() == GET_MEMBER_NAME_CHECKED(UK2Node_RemoveMassTag, bShowWorldContext))
+	{
+		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin | 外科手术式增删引脚 —— 复刻插件内已验证的 bDeferred 模式
+		MassAPIWorldContext::SyncPinOn(this, bShowWorldContext);
+		if (UEdGraph* Graph = GetGraph())
+		{
+			Graph->NotifyNodeChanged(this);
+		}
+	}
+
 	Super::PostEditChangeProperty(PropertyChangedEvent);
+
 }
 
 void UK2Node_RemoveMassTag::GetMenuActions(FBlueprintActionDatabaseRegistrar& ActionRegistrar) const
@@ -545,6 +564,7 @@ virtual void Compile() override
 		if (bIsEntityMode)
 		{
 			RemoveFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, RemoveTag_Entity);
+			MASSAPI_LINK_WC(RemoveFunctionNode);
 			Link(ArrayItemPin, FunctionInputPin(RemoveFunctionNode, TEXT("EntityHandle")));
 			Link(ProxyPin(UK2Node_RemoveMassTag::DeferredPinName()), FunctionInputPin(RemoveFunctionNode, TEXT("bDeferred")));
 			if (UEdGraphPin* DelegatePin = ProxyPin(UK2Node_RemoveMassTag::OnFinishedPinName()))
@@ -555,6 +575,7 @@ virtual void Compile() override
 		else
 		{
 			RemoveFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, RemoveTag_Template);
+			MASSAPI_LINK_WC(RemoveFunctionNode);
 			Link(ArrayItemPin, FunctionInputPin(RemoveFunctionNode, TEXT("TemplateData")));
 		}
 
@@ -596,6 +617,7 @@ virtual void Compile() override
 		{
 		case EMassFragmentSourceDataType::EntityHandle:
 			RemoveFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, RemoveTag_Entity);
+			MASSAPI_LINK_WC(RemoveFunctionNode);
 			FunctionDataSourcePinName = TEXT("EntityHandle");
 
 			// Link bDeferred
@@ -610,6 +632,7 @@ virtual void Compile() override
 
 		case EMassFragmentSourceDataType::EntityTemplateData:
 			RemoveFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, RemoveTag_Template);
+			MASSAPI_LINK_WC(RemoveFunctionNode);
 			FunctionDataSourcePinName = TEXT("TemplateData");
 			break;
 		default:

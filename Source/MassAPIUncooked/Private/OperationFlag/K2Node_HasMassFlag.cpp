@@ -14,6 +14,8 @@
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "KismetCompiler.h"
 #include "NodeCompiler/Magnus_HyperNodeCompilerHandler.h"
+
+#include "MassAPIWorldContextPin.h"
 #include "K2Node_CallFunction.h"
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
@@ -75,17 +77,23 @@ FLinearColor UK2Node_HasMassFlag::GetNodeTitleColor() const
 
 void UK2Node_HasMassFlag::AllocateDefaultPins()
 {
-	// 纯节点，不需要执行引脚
+	// Pure node, no exec pins needed | 纯节点，不需要执行引脚
 
-	// 创建DataSource引脚（Wildcard，支持FEntityHandle和FEntityTemplateData）
+	// Create the DataSource pin (Wildcard; supports FEntityHandle and FEntityTemplateData) | 创建DataSource引脚（Wildcard，支持FEntityHandle和FEntityTemplateData）
 	UEdGraphPin* DataSourcePin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Wildcard, DataSourcePinName());
 	DataSourcePin->PinType.bIsConst = true;
 
-	// 创建Flag引脚（EEntityFlags枚举）
+	// Create the Flag pin (EEntityFlags enum) | 创建Flag引脚（EEntityFlags枚举）
 	UEdGraphPin* FlagPin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Byte, StaticEnum<EEntityFlags>(), FlagPinName());
 
-	// 创建返回值引脚（bool类型）
+	// Create the return value pin (bool) | 创建返回值引脚（bool类型）
 	CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Boolean, ReturnValuePinName());
+
+	// Optional WorldContext pass-through pin | 可选 WorldContext 透传引脚
+	if (bShowWorldContext)
+	{
+		MassAPIWorldContext::CreateOn(this);
+	}
 
 	Super::AllocateDefaultPins();
 	UpdateDataSourceType();
@@ -203,7 +211,18 @@ void UK2Node_HasMassFlag::UpdateDataSourceType()
 
 void UK2Node_HasMassFlag::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
+	if (PropertyChangedEvent.Property && PropertyChangedEvent.Property->GetFName() == GET_MEMBER_NAME_CHECKED(UK2Node_HasMassFlag, bShowWorldContext))
+	{
+		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin | 外科手术式增删引脚 —— 复刻插件内已验证的 bDeferred 模式
+		MassAPIWorldContext::SyncPinOn(this, bShowWorldContext);
+		if (UEdGraph* Graph = GetGraph())
+		{
+			Graph->NotifyNodeChanged(this);
+		}
+	}
+
 	Super::PostEditChangeProperty(PropertyChangedEvent);
+
 }
 
 void UK2Node_HasMassFlag::GetMenuActions(FBlueprintActionDatabaseRegistrar& ActionRegistrar) const
@@ -230,10 +249,12 @@ virtual void Compile() override
 	{
 		case EMassFragmentSourceDataType::EntityHandle:
 			HasFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, HasFlag_Entity);
+			MASSAPI_LINK_WC(HasFunctionNode);
 			FunctionDataSourcePinName = TEXT("EntityHandle");
 			break;
 		case EMassFragmentSourceDataType::EntityTemplateData:
 			HasFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, HasFlag_Template);
+			MASSAPI_LINK_WC(HasFunctionNode);
 			FunctionDataSourcePinName = TEXT("TemplateData");
 			break;
 		default:

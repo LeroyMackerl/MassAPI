@@ -14,6 +14,8 @@
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "KismetCompiler.h"
 #include "NodeCompiler/Magnus_HyperNodeCompilerHandler.h"
+
+#include "MassAPIWorldContextPin.h"
 #include "K2Node_CallFunction.h"
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
@@ -44,7 +46,7 @@ static void SetDelegatePinType(UEdGraphPin* Pin)
 
 namespace UK2Node_ClearMassFlagHelper
 {
-	// DataSource类型到标题的映射
+	// Mapping of DataSource type to title | DataSource类型到标题的映射
 	static const TMap<EMassFragmentSourceDataType, FString> DataSourceTypeTitles =
 	{
 		{ EMassFragmentSourceDataType::None,				TEXT("ClearMassFlag [Deprecated]") },
@@ -109,28 +111,34 @@ FLinearColor UK2Node_ClearMassFlag::GetNodeTitleColor() const
 
 void UK2Node_ClearMassFlag::AllocateDefaultPins()
 {
-	// 创建执行引脚
+	// Create the execution pins | 创建执行引脚
 	CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Exec, UEdGraphSchema_K2::PN_Execute);
 	CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Exec, UEdGraphSchema_K2::PN_Then);
 
-	// 创建DataSource引脚（Wildcard，支持FEntityHandle和FEntityTemplateData）
+	// Create the DataSource pin (Wildcard; accepts FEntityHandle and FEntityTemplateData) | 创建DataSource引脚（Wildcard，支持FEntityHandle和FEntityTemplateData）
 	UEdGraphPin* DataSourcePin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Wildcard, DataSourcePinName());
 	DataSourcePin->PinType.bIsReference = true;
 
-	// 创建Flag引脚（EEntityFlags枚举）
+	// Create the Flag pin (EEntityFlags enum) | 创建Flag引脚（EEntityFlags枚举）
 	UEdGraphPin* FlagPin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Byte, StaticEnum<EEntityFlags>(), FlagPinName());
 
-	// 创建返回值引脚（bool类型，仅EntityHandle模式有效）
-	// Template模式下会在UpdateDataSourceType中移除
+	// Create the return-value pin (bool; valid in EntityHandle mode only) | 创建返回值引脚（bool类型，仅EntityHandle模式有效）
+	// Removed in UpdateDataSourceType under Template mode | Template模式下会在UpdateDataSourceType中移除
 	CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Boolean, ReturnValuePinName());
 
 	// Create Deferred Pin (default false) | 创建延迟标志引脚（默认关闭）
 	UEdGraphPin* DeferredPin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Boolean, DeferredPinName());
 	DeferredPin->DefaultValue = TEXT("false");
 
+	// Optional WorldContext pass-through pin | 可选 WorldContext 透传引脚
+	if (bShowWorldContext)
+	{
+		MassAPIWorldContext::CreateOn(this);
+	}
+
 	Super::AllocateDefaultPins();
 
-	// 初始化DataSource类型
+	// Initialize the DataSource type | 初始化DataSource类型
 	UpdateDataSourceType();
 }
 
@@ -140,7 +148,7 @@ void UK2Node_ClearMassFlag::ReallocatePinsDuringReconstruction(TArray<UEdGraphPi
 {
 	Super::ReallocatePinsDuringReconstruction(OldPins);
 
-	// 恢复DataSource引脚的类型
+	// Restore the DataSource pin type | 恢复DataSource引脚的类型
 	for (const UEdGraphPin* OldPin : OldPins)
 	{
 		if (OldPin && OldPin->PinName == DataSourcePinName())
@@ -148,7 +156,7 @@ void UK2Node_ClearMassFlag::ReallocatePinsDuringReconstruction(TArray<UEdGraphPi
 			if (UEdGraphPin* NewDataSourcePin = FindPin(DataSourcePinName()))
 			{
 				NewDataSourcePin->PinType = OldPin->PinType;
-				NewDataSourcePin->PinType.bIsReference = true; // 确保引用标志被保留
+				NewDataSourcePin->PinType.bIsReference = true; // keep the reference flag set | 确保引用标志被保留
 			}
 			break;
 		}
@@ -192,7 +200,7 @@ void UK2Node_ClearMassFlag::ReallocatePinsDuringReconstruction(TArray<UEdGraphPi
 		}
 	}
 
-	// 更新缓存的DataSource类型
+	// Update the cached DataSource type | 更新缓存的DataSource类型
 	UpdateDataSourceType();
 }
 
@@ -242,20 +250,20 @@ void UK2Node_ClearMassFlag::PinDefaultValueChanged(UEdGraphPin* Pin)
 
 bool UK2Node_ClearMassFlag::IsConnectionDisallowed(const UEdGraphPin* MyPin, const UEdGraphPin* OtherPin, FString& OutReason) const
 {
-	// 限制DataSource引脚只能连接FEntityHandle或FEntityTemplateData
+	// Restrict the DataSource pin to FEntityHandle or FEntityTemplateData connections | 限制DataSource引脚只能连接FEntityHandle或FEntityTemplateData
 	if (MyPin && MyPin->PinName == DataSourcePinName())
 	{
-		// 不允许连接到Wildcard
+		// Do not allow connecting to Wildcard | 不允许连接到Wildcard
 		if (OtherPin->PinType.PinCategory == UEdGraphSchema_K2::PC_Wildcard)
 		{
 			OutReason = TEXT("DataSource cannot connect to Wildcard. It must be either FEntityHandle or FEntityTemplateData.");
 			return true;
 		}
 
-		// 检查是否为有效的结构体类型
+		// Check whether this is a valid struct type | 检查是否为有效的结构体类型
 		if (const UScriptStruct* PinStruct = Cast<UScriptStruct>(OtherPin->PinType.PinSubCategoryObject.Get()))
 		{
-			// 只允许这两种类型
+			// Only these two types are allowed | 只允许这两种类型
 			if (PinStruct != FEntityHandle::StaticStruct() && PinStruct != FEntityTemplateData::StaticStruct())
 			{
 				OutReason = TEXT("DataSource must be either FEntityHandle or FEntityTemplateData.");
@@ -264,7 +272,7 @@ bool UK2Node_ClearMassFlag::IsConnectionDisallowed(const UEdGraphPin* MyPin, con
 		}
 		else
 		{
-			// 不是结构体类型，拒绝连接
+			// Not a struct type; reject the connection | 不是结构体类型，拒绝连接
 			OutReason = TEXT("DataSource must be either FEntityHandle or FEntityTemplateData.");
 			return true;
 		}
@@ -277,7 +285,7 @@ void UK2Node_ClearMassFlag::NotifyPinConnectionListChanged(UEdGraphPin* Pin)
 {
 	Super::NotifyPinConnectionListChanged(Pin);
 
-	// 当DataSource引脚连接改变时，更新引脚类型和缓存
+	// When the DataSource pin connection changes, update pin type and cache | 当DataSource引脚连接改变时，更新引脚类型和缓存
 	if (Pin && Pin->PinName == DataSourcePinName())
 	{
 		UEdGraphPin* DataSourcePin = FindPin(DataSourcePinName());
@@ -285,23 +293,23 @@ void UK2Node_ClearMassFlag::NotifyPinConnectionListChanged(UEdGraphPin* Pin)
 		{
 			if (DataSourcePin->LinkedTo.Num() > 0)
 			{
-				// 有连接，同步类型
+				// Connected: sync the type | 有连接，同步类型
 				UEdGraphPin* LinkedPin = DataSourcePin->LinkedTo[0];
 				if (LinkedPin && LinkedPin->PinType.PinSubCategoryObject.IsValid())
 				{
 					DataSourcePin->PinType = LinkedPin->PinType;
-					DataSourcePin->PinType.bIsReference = true; // 确保引用标志被保留
+					DataSourcePin->PinType.bIsReference = true; // keep the reference flag set | 确保引用标志被保留
 				}
 			}
 			else
 			{
-				// 断开连接，恢复为Wildcard
+				// Disconnected: restore Wildcard | 断开连接，恢复为Wildcard
 				DataSourcePin->PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
 				DataSourcePin->PinType.PinSubCategoryObject = nullptr;
-				DataSourcePin->PinType.bIsReference = true; // 确保引用标志被保留
+				DataSourcePin->PinType.bIsReference = true; // keep the reference flag set | 确保引用标志被保留
 			}
 
-			// 更新缓存的类型
+			// Update the cached type | 更新缓存的类型
 			UpdateDataSourceType();
 			GetGraph()->NotifyNodeChanged(this);
 		}
@@ -336,14 +344,14 @@ void UK2Node_ClearMassFlag::UpdateDataSourceType()
 		CachedDataSourceType = EMassFragmentSourceDataType::None;
 	}
 
-	// 根据DataSource类型管理返回值引脚
-	// EntityHandle模式：有返回值
-	// Template模式：无返回值
+	// Manage the return-value pin based on DataSource type | 根据DataSource类型管理返回值引脚
+	// EntityHandle mode: has a return value | EntityHandle模式：有返回值
+	// Template mode: no return value | Template模式：无返回值
 	UEdGraphPin* ReturnPin = FindPin(ReturnValuePinName());
 
 	if (CachedDataSourceType == EMassFragmentSourceDataType::EntityTemplateData)
 	{
-		// Template模式：移除返回值引脚
+		// Template mode: remove the return-value pin | Template模式：移除返回值引脚
 		if (ReturnPin)
 		{
 			ReturnPin->BreakAllPinLinks();
@@ -352,7 +360,7 @@ void UK2Node_ClearMassFlag::UpdateDataSourceType()
 	}
 	else if (CachedDataSourceType == EMassFragmentSourceDataType::EntityHandle)
 	{
-		// EntityHandle模式：确保有返回值引脚
+		// EntityHandle mode: ensure the return-value pin exists | EntityHandle模式：确保有返回值引脚
 		if (!ReturnPin)
 		{
 			CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Boolean, ReturnValuePinName());
@@ -360,7 +368,7 @@ void UK2Node_ClearMassFlag::UpdateDataSourceType()
 	}
 	else if (CachedDataSourceType == EMassFragmentSourceDataType::None)
 	{
-		// None模式：确保有返回值引脚（默认状态）
+		// None mode: ensure the return-value pin exists (default state) | None模式：确保有返回值引脚（默认状态）
 		if (!ReturnPin)
 		{
 			CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Boolean, ReturnValuePinName());
@@ -401,7 +409,18 @@ void UK2Node_ClearMassFlag::PostEditChangeProperty(FPropertyChangedEvent& Proper
 
 	const FName PropertyName = (PropertyChangedEvent.Property != nullptr) ? PropertyChangedEvent.Property->GetFName() : NAME_None;
 
-	// 目前 ClearMassFlag 没有需要特殊处理的属性
+	// Optional WorldContext pin toggled | 可选 WorldContext 引脚开关变化
+	if (PropertyName == GET_MEMBER_NAME_CHECKED(UK2Node_ClearMassFlag, bShowWorldContext))
+	{
+		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin | 外科手术式增删引脚 —— 复刻插件内已验证的 bDeferred 模式
+		MassAPIWorldContext::SyncPinOn(this, bShowWorldContext);
+		if (UEdGraph* Graph = GetGraph())
+		{
+			Graph->NotifyNodeChanged(this);
+		}
+	}
+
+	// Currently ClearMassFlag has no properties needing special handling | 目前 ClearMassFlag 没有需要特殊处理的属性
 }
 
 //================ Blueprint.Integration		========
@@ -417,7 +436,7 @@ HNCH_StartExpandNode(UK2Node_ClearMassFlag)
 
 virtual void Compile() override
 {
-	// 在编译前再次更新DataSourceType，确保类型正确
+	// Update DataSourceType once more before compiling so the type is correct | 在编译前再次更新DataSourceType，确保类型正确
 	OwnerNode->UpdateDataSourceType();
 
 	if (OwnerNode->CachedDataSourceType == EMassFragmentSourceDataType::None)
@@ -426,7 +445,7 @@ virtual void Compile() override
 		return;
 	}
 
-	// 根据DataSourceType选择对应的函数
+	// Pick the matching function based on DataSourceType | 根据DataSourceType选择对应的函数
 	UK2Node_CallFunction* ClearFunctionNode = nullptr;
 	FString FunctionDataSourcePinName;
 
@@ -434,21 +453,23 @@ virtual void Compile() override
 	{
 		case EMassFragmentSourceDataType::EntityHandle:
 			ClearFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, ClearFlag_Entity);
+			MASSAPI_LINK_WC(ClearFunctionNode);
 			FunctionDataSourcePinName = TEXT("EntityHandle");
 			break;
 		case EMassFragmentSourceDataType::EntityTemplateData:
 			ClearFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, ClearFlag_Template);
+			MASSAPI_LINK_WC(ClearFunctionNode);
 			FunctionDataSourcePinName = TEXT("TemplateData");
 			break;
 		default:
 			return;
 	}
 
-	// 连接执行流
+	// Connect the execution flow | 连接执行流
 	Link(ProxyExecPin(), ExecPin(ClearFunctionNode));
 	Link(ThenPin(ClearFunctionNode), ProxyThenPin());
 
-	// 连接参数引脚
+	// Connect the parameter pins | 连接参数引脚
 	Link(ProxyPin(UK2Node_ClearMassFlag::DataSourcePinName()), FunctionInputPin(ClearFunctionNode, FunctionDataSourcePinName));
 	Link(ProxyPin(UK2Node_ClearMassFlag::FlagPinName()), FunctionInputPin(ClearFunctionNode, TEXT("FlagToClear")));
 
@@ -462,7 +483,7 @@ virtual void Compile() override
 		}
 	}
 
-	// 连接返回值引脚（仅EntityHandle模式）
+	// Connect the return-value pin (EntityHandle mode only) | 连接返回值引脚（仅EntityHandle模式）
 	if (OwnerNode->CachedDataSourceType == EMassFragmentSourceDataType::EntityHandle)
 	{
 		UEdGraphPin* FunctionReturnPin = NodePin(ClearFunctionNode, UEdGraphSchema_K2::PN_ReturnValue.ToString());

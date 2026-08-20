@@ -22,26 +22,26 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_GetPair)
 		return;
 	}
 
-	// 获取 Index 参数
+	// Read the Index parameter | 获取 Index 参数
 	int32 Index = 0;
 	Stack.StepCompiledIn<FIntProperty>(&Index);
 
-	// 获取 Key 属性
+	// Read the Key property | 获取 Key 属性
 	const FProperty* KeyProp = MapProperty->KeyProp;
 	void* KeyStorageSpace = FMemory_Alloca(KeyProp->GetElementSize() * KeyProp->ArrayDim);
 	KeyProp->InitializeValue(KeyStorageSpace);
 
-	// 设置 Key 输出参数的栈位置
+	// Set the Key output parameter stack slot | 设置 Key 输出参数的栈位置
 	Stack.MostRecentPropertyAddress = nullptr;
 	Stack.StepCompiledIn<FProperty>(nullptr);
 	void* KeyPtr = Stack.MostRecentPropertyAddress;
 
-	// 获取 Value 属性
+	// Read the Value property | 获取 Value 属性
 	const FProperty* ValueProp = MapProperty->ValueProp;
 	void* ValueStorageSpace = FMemory_Alloca(ValueProp->GetElementSize() * ValueProp->ArrayDim);
 	ValueProp->InitializeValue(ValueStorageSpace);
 
-	// 设置 Value 输出参数的栈位置
+	// Set the Value output parameter stack slot | 设置 Value 输出参数的栈位置
 	Stack.MostRecentPropertyAddress = nullptr;
 	Stack.StepCompiledIn<FProperty>(nullptr);
 	void* ValuePtr = Stack.MostRecentPropertyAddress;
@@ -52,7 +52,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_GetPair)
 	*(bool*)RESULT_PARAM = GenericMap_GetPair(MapAddr, MapProperty, Index, KeyPtr, ValuePtr);
 	P_NATIVE_END;
 
-	// 清理临时分配的内存
+	// Clean up the temporary allocations | 清理临时分配的内存
 	KeyProp->DestroyValue(KeyStorageSpace);
 	ValueProp->DestroyValue(ValueStorageSpace);
 }
@@ -77,11 +77,11 @@ bool UMagnusNodesFuncLib_MapHelper::GenericMap_GetPair(const void* TargetMap, co
 		{
 			if (ActualIndex == Index)
 			{
-				// 复制键
+				// Copy the key | 复制键
 				const uint8* KeyPtr = MapHelper.GetKeyPtr(SparseIndex);
 				MapProperty->KeyProp->CopyCompleteValue(OutKeyPtr, KeyPtr);
 
-				// 复制值
+				// Copy the value | 复制值
 				const uint8* ValuePtr = MapHelper.GetValuePtr(SparseIndex);
 				MapProperty->ValueProp->CopyCompleteValue(OutValuePtr, ValuePtr);
 
@@ -332,7 +332,7 @@ void UMagnusNodesFuncLib_MapHelper::GenericMap_Values(const void* MapAddr, const
 
 DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMagnusLoop_Map_GetPair)
 {
-	// 获取Map参数
+	// Read the Map parameter | 获取Map参数
 	Stack.MostRecentProperty = nullptr;
 	Stack.StepCompiledIn<FMapProperty>(nullptr);
 	void* MapPtr = Stack.MostRecentPropertyAddress;
@@ -343,16 +343,16 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMagnusLoop_Map_GetPair)
 		return;
 	}
 
-	// 获取索引参数
+	// Read the index parameter | 获取索引参数
 	P_GET_PROPERTY(FIntProperty, Index);
 
-	// 获取Key输出参数
+	// Read the Key output parameter | 获取Key输出参数
 	Stack.MostRecentProperty = nullptr;
 	Stack.StepCompiledIn<FProperty>(nullptr);
 	void* KeyPtr = Stack.MostRecentPropertyAddress;
 	FProperty* KeyProperty = Stack.MostRecentProperty;
 
-	// 获取Value输出参数
+	// Read the Value output parameter | 获取Value输出参数
 	Stack.MostRecentProperty = nullptr;
 	Stack.StepCompiledIn<FProperty>(nullptr);
 	void* ValuePtr = Stack.MostRecentPropertyAddress;
@@ -360,7 +360,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMagnusLoop_Map_GetPair)
 
 	P_FINISH;
 
-	// 调用泛型函数执行实际操作
+	// Call the generic function for the real work | 调用泛型函数执行实际操作
 	bool bSuccess = GenericMagnusLoop_Map_GetPair(MapPtr, MapProperty, Index, KeyPtr, ValuePtr);
 	*(bool*)RESULT_PARAM = bSuccess;
 }
@@ -372,7 +372,7 @@ bool UMagnusNodesFuncLib_MapHelper::GenericMagnusLoop_Map_GetPair(const void* Ta
 		return false;
 	}
 
-	// 使用FScriptMapHelper处理Map
+	// Handle the Map via FScriptMapHelper | 使用FScriptMapHelper处理Map
 	FScriptMapHelper MapHelper(MapProperty, TargetMap);
 
 	if (Index < 0 || Index >= MapHelper.Num())
@@ -380,7 +380,7 @@ bool UMagnusNodesFuncLib_MapHelper::GenericMagnusLoop_Map_GetPair(const void* Ta
 		return false;
 	}
 
-	// 查找第Index个有效元素
+	// Find the Index-th valid element | 查找第Index个有效元素
 	int32 ElementIndex = INDEX_NONE;
 	int32 CurrentIndex = 0;
 
@@ -402,7 +402,7 @@ bool UMagnusNodesFuncLib_MapHelper::GenericMagnusLoop_Map_GetPair(const void* Ta
 		return false;
 	}
 
-	// 复制Key和Value到输出参数
+	// Copy the Key and Value to the outputs | 复制Key和Value到输出参数
 	MapProperty->KeyProp->CopyCompleteValue(OutKeyPtr, MapHelper.GetKeyPtr(ElementIndex));
 	MapProperty->ValueProp->CopyCompleteValue(OutValuePtr, MapHelper.GetValuePtr(ElementIndex));
 
@@ -1000,7 +1000,7 @@ FArrayProperty* UMagnusFuncLib_MapTree::FindArrayPropertyByName(const FStructPro
 	const FString TargetNameStr = TargetName.ToString();
 	FArrayProperty* FoundArrayProp = nullptr;
 
-	// 遍历结构体的所有属性
+	// Iterate all properties of the struct | 遍历结构体的所有属性
 	for (TFieldIterator<FProperty> PropIt(StructProp->Struct); PropIt; ++PropIt)
 	{
 		FArrayProperty* ArrayProp = CastField<FArrayProperty>(*PropIt);
@@ -1009,7 +1009,7 @@ FArrayProperty* UMagnusFuncLib_MapTree::FindArrayPropertyByName(const FStructPro
 			continue;
 		}
 
-		// 方法1: 检查 DisplayName (meta 数据)
+		// Method 1: match the DisplayName (meta data) | 方法1: 检查 DisplayName (meta 数据)
 #if WITH_EDITOR
 		FString DisplayName = ArrayProp->GetMetaData(TEXT("DisplayName"));
 		if (!DisplayName.IsEmpty() && DisplayName.Equals(TargetNameStr, ESearchCase::IgnoreCase))
@@ -1019,7 +1019,7 @@ FArrayProperty* UMagnusFuncLib_MapTree::FindArrayPropertyByName(const FStructPro
 		}
 #endif
 
-		// 方法2: 检查 Property Name (变量名)
+		// Method 2: match the property name (variable name) | 方法2: 检查 Property Name (变量名)
 		FString PropertyName = ArrayProp->GetName();
 		if (PropertyName.Equals(TargetNameStr, ESearchCase::IgnoreCase))
 		{
@@ -1027,7 +1027,7 @@ FArrayProperty* UMagnusFuncLib_MapTree::FindArrayPropertyByName(const FStructPro
 			break;
 		}
 
-		// 方法3: 检查 GetDisplayNameText (编辑器显示名称，兼容蓝图结构体)
+		// Method 3: match GetDisplayNameText (editor display name, Blueprint-struct compatible) | 方法3: 检查 GetDisplayNameText (编辑器显示名称，兼容蓝图结构体)
 #if WITH_EDITOR
 		FString DisplayNameText = ArrayProp->GetDisplayNameText().ToString();
 		if (!DisplayNameText.IsEmpty() && DisplayNameText.Equals(TargetNameStr, ESearchCase::IgnoreCase))
@@ -1040,7 +1040,7 @@ FArrayProperty* UMagnusFuncLib_MapTree::FindArrayPropertyByName(const FStructPro
 
 	if (!FoundArrayProp)
 	{
-		// 输出详细的错误信息，列出所有可用的 Array 属性
+		// Emit a detailed error listing every available Array property | 输出详细的错误信息，列出所有可用的 Array 属性
 		FString AvailableProperties;
 		for (TFieldIterator<FProperty> PropIt(StructProp->Struct); PropIt; ++PropIt)
 		{
@@ -1066,9 +1066,9 @@ FArrayProperty* UMagnusFuncLib_MapTree::FindArrayPropertyByName(const FStructPro
 		}
 
 		UE_LOG(LogTemp, Warning,
-			TEXT("MapTree_AddArrayItem: 找不到名为 '%s' 的 Array 属性。可用的 Array 属性: %s"),
+			TEXT("MapTree_AddArrayItem: Array property '%s' not found. Available Array properties: %s | 找不到该名称的 Array 属性"),
 			*TargetNameStr,
-			AvailableProperties.IsEmpty() ? TEXT("(无)") : *AvailableProperties);
+			AvailableProperties.IsEmpty() ? TEXT("(none | 无)") : *AvailableProperties);
 	}
 
 	return FoundArrayProp;
@@ -1084,7 +1084,7 @@ FSetProperty* UMagnusFuncLib_MapTree::FindSetPropertyByName(const FStructPropert
 	const FString TargetNameStr = TargetName.ToString();
 	FSetProperty* FoundSetProp = nullptr;
 
-	// 遍历结构体的所有属性
+	// Iterate all properties of the struct | 遍历结构体的所有属性
 	for (TFieldIterator<FProperty> PropIt(StructProp->Struct); PropIt; ++PropIt)
 	{
 		FSetProperty* SetProp = CastField<FSetProperty>(*PropIt);
@@ -1093,7 +1093,7 @@ FSetProperty* UMagnusFuncLib_MapTree::FindSetPropertyByName(const FStructPropert
 			continue;
 		}
 
-		// 方法1: 检查 DisplayName (meta 数据)
+		// Method 1: match the DisplayName (meta data) | 方法1: 检查 DisplayName (meta 数据)
 #if WITH_EDITOR
 		FString DisplayName = SetProp->GetMetaData(TEXT("DisplayName"));
 		if (!DisplayName.IsEmpty() && DisplayName.Equals(TargetNameStr, ESearchCase::IgnoreCase))
@@ -1103,7 +1103,7 @@ FSetProperty* UMagnusFuncLib_MapTree::FindSetPropertyByName(const FStructPropert
 		}
 #endif
 
-		// 方法2: 检查 Property Name (变量名)
+		// Method 2: match the property name (variable name) | 方法2: 检查 Property Name (变量名)
 		FString PropertyName = SetProp->GetName();
 		if (PropertyName.Equals(TargetNameStr, ESearchCase::IgnoreCase))
 		{
@@ -1111,7 +1111,7 @@ FSetProperty* UMagnusFuncLib_MapTree::FindSetPropertyByName(const FStructPropert
 			break;
 		}
 
-		// 方法3: 检查 GetDisplayNameText (编辑器显示名称，兼容蓝图结构体)
+		// Method 3: match GetDisplayNameText (editor display name, Blueprint-struct compatible) | 方法3: 检查 GetDisplayNameText (编辑器显示名称，兼容蓝图结构体)
 #if WITH_EDITOR
 		FString DisplayNameText = SetProp->GetDisplayNameText().ToString();
 		if (!DisplayNameText.IsEmpty() && DisplayNameText.Equals(TargetNameStr, ESearchCase::IgnoreCase))
@@ -1124,7 +1124,7 @@ FSetProperty* UMagnusFuncLib_MapTree::FindSetPropertyByName(const FStructPropert
 
 	if (!FoundSetProp)
 	{
-		// 输出详细的错误信息，列出所有可用的 Set 属性
+		// Emit a detailed error listing every available Set property | 输出详细的错误信息，列出所有可用的 Set 属性
 		FString AvailableProperties;
 		for (TFieldIterator<FProperty> PropIt(StructProp->Struct); PropIt; ++PropIt)
 		{
@@ -1150,9 +1150,9 @@ FSetProperty* UMagnusFuncLib_MapTree::FindSetPropertyByName(const FStructPropert
 		}
 
 		UE_LOG(LogTemp, Warning,
-			TEXT("MapTree Set 操作: 找不到名为 '%s' 的 Set 属性。可用的 Set 属性: %s"),
+			TEXT("MapTree Set op: Set property '%s' not found. Available Set properties: %s | 找不到该名称的 Set 属性"),
 			*TargetNameStr,
-			AvailableProperties.IsEmpty() ? TEXT("(无)") : *AvailableProperties);
+			AvailableProperties.IsEmpty() ? TEXT("(none | 无)") : *AvailableProperties);
 	}
 
 	return FoundSetProp;
@@ -1168,7 +1168,7 @@ FMapProperty* UMagnusFuncLib_MapTree::FindMapPropertyByName(const FStructPropert
 	const FString TargetNameStr = TargetName.ToString();
 	FMapProperty* FoundMapProp = nullptr;
 
-	// 遍历结构体的所有属性
+	// Iterate all properties of the struct | 遍历结构体的所有属性
 	for (TFieldIterator<FProperty> PropIt(StructProp->Struct); PropIt; ++PropIt)
 	{
 		FMapProperty* MapProp = CastField<FMapProperty>(*PropIt);
@@ -1177,7 +1177,7 @@ FMapProperty* UMagnusFuncLib_MapTree::FindMapPropertyByName(const FStructPropert
 			continue;
 		}
 
-		// 方法1: 检查 DisplayName (meta 数据)
+		// Method 1: match the DisplayName (meta data) | 方法1: 检查 DisplayName (meta 数据)
 #if WITH_EDITOR
 		FString DisplayName = MapProp->GetMetaData(TEXT("DisplayName"));
 		if (!DisplayName.IsEmpty() && DisplayName.Equals(TargetNameStr, ESearchCase::IgnoreCase))
@@ -1187,7 +1187,7 @@ FMapProperty* UMagnusFuncLib_MapTree::FindMapPropertyByName(const FStructPropert
 		}
 #endif
 
-		// 方法2: 检查 Property Name (变量名)
+		// Method 2: match the property name (variable name) | 方法2: 检查 Property Name (变量名)
 		FString PropertyName = MapProp->GetName();
 		if (PropertyName.Equals(TargetNameStr, ESearchCase::IgnoreCase))
 		{
@@ -1195,7 +1195,7 @@ FMapProperty* UMagnusFuncLib_MapTree::FindMapPropertyByName(const FStructPropert
 			break;
 		}
 
-		// 方法3: 检查 GetDisplayNameText (编辑器显示名称，兼容蓝图结构体)
+		// Method 3: match GetDisplayNameText (editor display name, Blueprint-struct compatible) | 方法3: 检查 GetDisplayNameText (编辑器显示名称，兼容蓝图结构体)
 #if WITH_EDITOR
 		FString DisplayNameText = MapProp->GetDisplayNameText().ToString();
 		if (!DisplayNameText.IsEmpty() && DisplayNameText.Equals(TargetNameStr, ESearchCase::IgnoreCase))
@@ -1208,7 +1208,7 @@ FMapProperty* UMagnusFuncLib_MapTree::FindMapPropertyByName(const FStructPropert
 
 	if (!FoundMapProp)
 	{
-		// 输出详细的错误信息，列出所有可用的 Map 属性
+		// Emit a detailed error listing every available Map property | 输出详细的错误信息，列出所有可用的 Map 属性
 		FString AvailableProperties;
 		for (TFieldIterator<FProperty> PropIt(StructProp->Struct); PropIt; ++PropIt)
 		{
@@ -1234,9 +1234,9 @@ FMapProperty* UMagnusFuncLib_MapTree::FindMapPropertyByName(const FStructPropert
 		}
 
 		UE_LOG(LogTemp, Warning,
-			TEXT("MapTree Map 操作: 找不到名为 '%s' 的 Map 属性。可用的 Map 属性: %s"),
+			TEXT("MapTree Map op: Map property '%s' not found. Available Map properties: %s | 找不到该名称的 Map 属性"),
 			*TargetNameStr,
-			AvailableProperties.IsEmpty() ? TEXT("(无)") : *AvailableProperties);
+			AvailableProperties.IsEmpty() ? TEXT("(none | 无)") : *AvailableProperties);
 	}
 
 	return FoundMapProp;
@@ -1258,7 +1258,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_AddArrayItem)
 		return;
 	}
 
-	// 获取Map的Key属性
+	// Read the Map Key property | 获取Map的Key属性
 	const FProperty* CurrKeyProp = MapProperty->KeyProp;
 	const int32 KeyPropertySize = CurrKeyProp->GetElementSize() * CurrKeyProp->ArrayDim;
 	void* KeyStorageSpace = FMemory_Alloca(KeyPropertySize);
@@ -1268,11 +1268,11 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_AddArrayItem)
 	Stack.MostRecentPropertyContainer = nullptr;
 	Stack.StepCompiledIn<FProperty>(KeyStorageSpace);
 
-	// 获取 MemberName (FName)
+	// Read the MemberName (FName) | 获取 MemberName (FName)
 	FName MemberName;
 	Stack.StepCompiledIn<FNameProperty>(&MemberName);
 
-	// 获取结构体属性
+	// Read the struct property | 获取结构体属性
 	const FStructProperty* StructProp = CastField<FStructProperty>(MapProperty->ValueProp);
 	if (!StructProp)
 	{
@@ -1280,7 +1280,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_AddArrayItem)
 		return;
 	}
 
-	// 从结构体中查找指定名称的Array属性
+	// Find the named Array property inside the struct | 从结构体中查找指定名称的Array属性
 	FArrayProperty* ArrayProp = FindArrayPropertyByName(StructProp, MemberName);
 	if (!ArrayProp)
 	{
@@ -1288,7 +1288,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_AddArrayItem)
 		return;
 	}
 
-	// 使用Array的元素类型作为Item属性
+	// Use the Array element type as the Item property | 使用Array的元素类型作为Item属性
 	const FProperty* CurrItemProp = ArrayProp->Inner;
 	const int32 ItemPropertySize = CurrItemProp->GetElementSize() * CurrItemProp->ArrayDim;
 	void* ItemStorageSpace = FMemory_Alloca(ItemPropertySize);
@@ -1312,41 +1312,41 @@ void UMagnusFuncLib_MapTree::GenericMapTree_AddArrayItem(const void* TargetMap, 
 {
 	if (!TargetMap || !MapProperty || !KeyPtr || !ItemPtr)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("MapTree_AddArrayItem: 无效的参数"));
+		UE_LOG(LogTemp, Warning, TEXT("MapTree_AddArrayItem: invalid parameters | 无效的参数"));
 		return;
 	}
 
 	FScriptMapHelper MapHelper(MapProperty, TargetMap);
 
-	// 获取Map的Value类型（应该是个Struct）
+	// Read the Map Value type (expected to be a Struct) | 获取Map的Value类型（应该是个Struct）
 	const FStructProperty* StructProp = CastField<FStructProperty>(MapProperty->ValueProp);
 	if (!StructProp)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("MapTree_AddArrayItem: Map 的 Value 不是结构体类型"));
+		UE_LOG(LogTemp, Warning, TEXT("MapTree_AddArrayItem: Map Value is not a struct type | Map 的 Value 不是结构体类型"));
 		return;
 	}
 
-	// 查找指定名称的 Array 属性
+	// Find the named Array property | 查找指定名称的 Array 属性
 	FArrayProperty* ArrayProp = FindArrayPropertyByName(StructProp, MemberName);
 	if (!ArrayProp)
 	{
-		// 错误信息已在 FindArrayPropertyByName 中输出
+		// The error was already logged inside FindArrayPropertyByName | 错误信息已在 FindArrayPropertyByName 中输出
 		return;
 	}
 
-	// 检查Map中是否已存在此Key
+	// Check whether the Key already exists in the Map | 检查Map中是否已存在此Key
 	void* ExistingValuePtr = MapHelper.FindValueFromHash(KeyPtr);
 
 	if (ExistingValuePtr)
 	{
-		// 情况1：Map中已存在此Key
-		// 获取已存在结构体中指定Array成员的指针
+		// Case 1: the Key already exists in the Map | 情况1：Map中已存在此Key
+		// Get the named Array member pointer inside the existing struct | 获取已存在结构体中指定Array成员的指针
 		void* ExistingArrayPtr = static_cast<uint8*>(ExistingValuePtr) + ArrayProp->GetOffset_ForInternal();
 
-		// 创建Array助手
+		// Create the Array helper | 创建Array助手
 		FScriptArrayHelper ArrayHelper(ArrayProp, ExistingArrayPtr);
 
-		// 检查是否已存在相同的值（避免重复）
+		// Check whether an identical value already exists (avoid duplicates) | 检查是否已存在相同的值（避免重复）
 		bool bItemExists = false;
 		for (int32 i = 0; i < ArrayHelper.Num(); ++i)
 		{
@@ -1357,7 +1357,7 @@ void UMagnusFuncLib_MapTree::GenericMapTree_AddArrayItem(const void* TargetMap, 
 			}
 		}
 
-		// 如果值不存在，则添加
+		// Add the value if it is missing | 如果值不存在，则添加
 		if (!bItemExists)
 		{
 			const int32 NewIndex = ArrayHelper.AddValue();
@@ -1366,33 +1366,33 @@ void UMagnusFuncLib_MapTree::GenericMapTree_AddArrayItem(const void* TargetMap, 
 	}
 	else
 	{
-		// 情况2：Map中没有此Key
+		// Case 2: the Key is absent from the Map | 情况2：Map中没有此Key
 		if (MapHelper.Num() >= MaxSupportedMapSize)
 		{
 			FFrame::KismetExecutionMessage(
-				*FString::Printf(TEXT("MapTree_AddArrayItem: Map '%s' 超出最大容量！"),
+				*FString::Printf(TEXT("MapTree_AddArrayItem: Map '%s' reached maximum capacity! | Map 已超出最大容量！"),
 					*MapProperty->GetName()),
 				ELogVerbosity::Warning,
 				UKismetArrayLibrary::ReachedMaximumContainerSizeWarning);
 			return;
 		}
 
-		// 创建临时的结构体空间
+		// Allocate a temporary struct buffer | 创建临时的结构体空间
 		void* ValueStructure = FMemory::Malloc(StructProp->GetSize(), StructProp->GetMinAlignment());
 		StructProp->InitializeValue(ValueStructure);
 
-		// 获取Array在结构体中的偏移
+		// Get the Array offset inside the struct | 获取Array在结构体中的偏移
 		void* ArrayPtr = static_cast<uint8*>(ValueStructure) + ArrayProp->GetOffset_ForInternal();
 
-		// 初始化Array并添加ItemPtr指向的元素
+		// Initialize the Array and add the element ItemPtr points to | 初始化Array并添加ItemPtr指向的元素
 		FScriptArrayHelper ArrayHelper(ArrayProp, ArrayPtr);
 		const int32 NewIndex = ArrayHelper.AddValue();
 		ArrayProp->Inner->CopyCompleteValue(ArrayHelper.GetRawPtr(NewIndex), ItemPtr);
 
-		// 将构建好的结构体添加到Map中
+		// Add the built struct into the Map | 将构建好的结构体添加到Map中
 		MapHelper.AddPair(KeyPtr, ValueStructure);
 
-		// 清理临时结构体
+		// Clean up the temporary struct | 清理临时结构体
 		StructProp->DestroyValue(ValueStructure);
 		FMemory::Free(ValueStructure);
 	}
@@ -1684,7 +1684,7 @@ void UMagnusFuncLib_MapTree::GenericMapTree_AddSetItem(const void* TargetMap, co
 		if (MapHelper.Num() >= MaxSupportedMapSize)
 		{
 			FFrame::KismetExecutionMessage(
-				*FString::Printf(TEXT("MapTree_AddSetItem: Map '%s' 超出最大容量！"),
+				*FString::Printf(TEXT("MapTree_AddSetItem: Map '%s' reached maximum capacity! | Map 已超出最大容量！"),
 					*MapProperty->GetName()),
 				ELogVerbosity::Warning,
 				UKismetArrayLibrary::ReachedMaximumContainerSizeWarning);
@@ -1990,7 +1990,7 @@ void UMagnusFuncLib_MapTree::GenericMapTree_AddMapItem(const void* TargetMap, co
 		if (MapHelper.Num() >= MaxSupportedMapSize)
 		{
 			FFrame::KismetExecutionMessage(
-				*FString::Printf(TEXT("MapTree_AddMapItem: Map '%s' 超出最大容量！"),
+				*FString::Printf(TEXT("MapTree_AddMapItem: Map '%s' reached maximum capacity! | Map 已超出最大容量！"),
 					*MapProperty->GetName()),
 				ELogVerbosity::Warning,
 				UKismetArrayLibrary::ReachedMaximumContainerSizeWarning);

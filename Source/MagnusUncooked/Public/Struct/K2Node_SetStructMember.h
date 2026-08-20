@@ -32,7 +32,7 @@ public:
 
 	//================ Node.Properties																			========
 
-	/** 结构体成员引用 */
+	/** Struct member reference | 结构体成员引用 */
 	UPROPERTY(EditAnywhere, Category = "MemberSelection")
 	FStructMemberReference StructMemberReference;
 

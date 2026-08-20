@@ -16,25 +16,25 @@ BEGIN_MCPH_IMPLEMENT(FStructRecursiveMemberReference)
 
 MCPH_HEADER_IMPLEMENT
 {
-	// 获取属性句柄
+	// Get the property handle | 获取属性句柄
 	StructTypeHandle = PropertyHandle->GetChildHandle(GET_MEMBER_NAME_CHECKED(FStructRecursiveMemberReference, StructType));
 	MemberPathsHandle = PropertyHandle->GetChildHandle(GET_MEMBER_NAME_CHECKED(FStructRecursiveMemberReference, MemberPaths));
 
-	// 获取当前结构体类型
+	// Get the current struct type | 获取当前结构体类型
 	if (StructTypeHandle.IsValid())
 	{
 		UObject* StructObject = nullptr;
 		StructTypeHandle->GetValue(StructObject);
 		CurrentStructType = Cast<UScriptStruct>(StructObject);
 
-		// 监听 StructType 变化
+		// Listen for StructType changes | 监听 StructType 变化
 		StructTypeHandle->SetOnPropertyValueChanged(FSimpleDelegate::CreateSP(this, &MCPH_THIS_CLASS::OnStructTypeChanged));
 	}
 }
 
 MCPH_CHILDREN_IMPLEMENT
 {
-	// 递归构建成员树
+	// Build the member tree recursively | 递归构建成员树
 	BuildRecursiveMemberRows(ChildBuilder, CurrentStructType.Get(), TArray<FString>());
 }
 
@@ -46,7 +46,7 @@ void MCPH_THIS_CLASS::BuildRecursiveMemberRows(
 	if (!StructType)
 		return;
 
-	// 遍历所有成员
+	// Iterate all members | 遍历所有成员
 	for (TFieldIterator<FProperty> It(StructType); It; ++It)
 	{
 		FProperty* Property = *It;
@@ -57,22 +57,22 @@ void MCPH_THIS_CLASS::BuildRecursiveMemberRows(
 		FString PropertyType = Property->GetCPPType();
 		FText PropertyDisplayName = Property->GetDisplayNameText();
 
-		// 构建完整路径
+		// Build the full path | 构建完整路径
 		TArray<FString> CurrentPath = ParentPath;
 		CurrentPath.Add(PropertyName);
 		FString FullPath = FString::Join(CurrentPath, TEXT("."));
 
-		// 检查是否是结构体类型
+		// Check whether it is a struct type | 检查是否是结构体类型
 		FStructProperty* StructProperty = CastField<FStructProperty>(Property);
 		bool bIsStruct = (StructProperty != nullptr && StructProperty->Struct != nullptr);
 
 		if (bIsStruct)
 		{
-			// 如果是结构体，创建一个Group
+			// If it is a struct, create a Group | 如果是结构体，创建一个Group
 			IDetailGroup& Group = ChildBuilder.AddGroup(FName(*FullPath), PropertyDisplayName);
-			Group.ToggleExpansion(true); // 默认展开
+			Group.ToggleExpansion(true); // expanded by default | 默认展开
 
-			// 添加CheckBox行
+			// Add a CheckBox row | 添加CheckBox行
 			Group.HeaderRow()
 				.NameContent()
 				[
@@ -92,7 +92,7 @@ void MCPH_THIS_CLASS::BuildRecursiveMemberRows(
 										TogglePathSelection(FullPath);
 									})
 						]
-					// 成员名称
+					// Member name | 成员名称
 					+ SHorizontalBox::Slot()
 						.FillWidth(1.0f)
 						.VAlign(VAlign_Center)
@@ -105,19 +105,19 @@ void MCPH_THIS_CLASS::BuildRecursiveMemberRows(
 				]
 			.ValueContent()
 				[
-					// 类型信息
+					// Type info | 类型信息
 					SNew(STextBlock)
 						.Text(FText::FromString(PropertyType))
 						.Font(IDetailLayoutBuilder::GetDetailFont())
 						.ColorAndOpacity(FSlateColor(FLinearColor(0.5f, 0.5f, 0.5f)))
 				];
 
-			// 递归构建子成员
+			// Recursively build child members | 递归构建子成员
 			BuildRecursiveMemberRowsForGroup(Group, StructProperty->Struct, CurrentPath);
 		}
 		else
 		{
-			// 如果不是结构体，直接创建CheckBox行
+			// If not a struct, create a CheckBox row directly | 如果不是结构体，直接创建CheckBox行
 			ChildBuilder.AddCustomRow(PropertyDisplayName)
 				.NameContent()
 				[
@@ -137,7 +137,7 @@ void MCPH_THIS_CLASS::BuildRecursiveMemberRows(
 										TogglePathSelection(FullPath);
 									})
 						]
-					// 成员名称
+					// Member name | 成员名称
 					+ SHorizontalBox::Slot()
 						.FillWidth(1.0f)
 						.VAlign(VAlign_Center)
@@ -150,7 +150,7 @@ void MCPH_THIS_CLASS::BuildRecursiveMemberRows(
 				]
 			.ValueContent()
 				[
-					// 类型信息
+					// Type info | 类型信息
 					SNew(STextBlock)
 						.Text(FText::FromString(PropertyType))
 						.Font(IDetailLayoutBuilder::GetDetailFont())
@@ -168,7 +168,7 @@ void MCPH_THIS_CLASS::BuildRecursiveMemberRowsForGroup(
 	if (!StructType)
 		return;
 
-	// 遍历所有子成员
+	// Iterate all child members | 遍历所有子成员
 	for (TFieldIterator<FProperty> It(StructType); It; ++It)
 	{
 		FProperty* Property = *It;
@@ -179,22 +179,22 @@ void MCPH_THIS_CLASS::BuildRecursiveMemberRowsForGroup(
 		FString PropertyType = Property->GetCPPType();
 		FText PropertyDisplayName = Property->GetDisplayNameText();
 
-		// 构建完整路径
+		// Build the full path | 构建完整路径
 		TArray<FString> CurrentPath = ParentPath;
 		CurrentPath.Add(PropertyName);
 		FString FullPath = FString::Join(CurrentPath, TEXT("."));
 
-		// 检查是否是结构体类型
+		// Check whether it is a struct type | 检查是否是结构体类型
 		FStructProperty* StructProperty = CastField<FStructProperty>(Property);
 		bool bIsStruct = (StructProperty != nullptr && StructProperty->Struct != nullptr);
 
 		if (bIsStruct)
 		{
-			// 如果是结构体，创建一个嵌套Group
+			// If it is a struct, create a nested Group | 如果是结构体，创建一个嵌套Group
 			IDetailGroup& NestedGroup = Group.AddGroup(FName(*FullPath), PropertyDisplayName);
-			NestedGroup.ToggleExpansion(true); // 默认展开
+			NestedGroup.ToggleExpansion(true); // expanded by default | 默认展开
 
-			// 添加CheckBox行
+			// Add a CheckBox row | 添加CheckBox行
 			NestedGroup.HeaderRow()
 				.NameContent()
 				[
@@ -214,7 +214,7 @@ void MCPH_THIS_CLASS::BuildRecursiveMemberRowsForGroup(
 										TogglePathSelection(FullPath);
 									})
 						]
-					// 成员名称
+					// Member name | 成员名称
 					+ SHorizontalBox::Slot()
 						.FillWidth(1.0f)
 						.VAlign(VAlign_Center)
@@ -227,19 +227,19 @@ void MCPH_THIS_CLASS::BuildRecursiveMemberRowsForGroup(
 				]
 			.ValueContent()
 				[
-					// 类型信息
+					// Type info | 类型信息
 					SNew(STextBlock)
 						.Text(FText::FromString(PropertyType))
 						.Font(IDetailLayoutBuilder::GetDetailFont())
 						.ColorAndOpacity(FSlateColor(FLinearColor(0.5f, 0.5f, 0.5f)))
 				];
 
-			// 递归构建子成员
+			// Recursively build child members | 递归构建子成员
 			BuildRecursiveMemberRowsForGroup(NestedGroup, StructProperty->Struct, CurrentPath);
 		}
 		else
 		{
-			// 如果不是结构体，直接在Group中添加CheckBox行
+			// If not a struct, add a CheckBox row directly in the Group | 如果不是结构体，直接在Group中添加CheckBox行
 			Group.AddWidgetRow()
 				.NameContent()
 				[
@@ -259,7 +259,7 @@ void MCPH_THIS_CLASS::BuildRecursiveMemberRowsForGroup(
 										TogglePathSelection(FullPath);
 									})
 						]
-					// 成员名称
+					// Member name | 成员名称
 					+ SHorizontalBox::Slot()
 						.FillWidth(1.0f)
 						.VAlign(VAlign_Center)
@@ -272,7 +272,7 @@ void MCPH_THIS_CLASS::BuildRecursiveMemberRowsForGroup(
 				]
 			.ValueContent()
 				[
-					// 类型信息
+					// Type info | 类型信息
 					SNew(STextBlock)
 						.Text(FText::FromString(PropertyType))
 						.Font(IDetailLayoutBuilder::GetDetailFont())
@@ -284,7 +284,7 @@ void MCPH_THIS_CLASS::BuildRecursiveMemberRowsForGroup(
 
 void MCPH_THIS_CLASS::OnStructTypeChanged()
 {
-	// 更新当前结构体类型
+	// Update the current struct type | 更新当前结构体类型
 	if (StructTypeHandle.IsValid())
 	{
 		UObject* StructObject = nullptr;
@@ -292,7 +292,7 @@ void MCPH_THIS_CLASS::OnStructTypeChanged()
 		CurrentStructType = Cast<UScriptStruct>(StructObject);
 	}
 
-	// 清空成员路径
+	// Clear member paths | 清空成员路径
 	if (MemberPathsHandle.IsValid())
 	{
 		TArray<void*> RawData;
@@ -334,7 +334,7 @@ bool MCPH_THIS_CLASS::IsPathSelected(const FString& Path) const
 
 bool MCPH_THIS_CLASS::IsParentOf(const FString& ParentPath, const FString& ChildPath) const
 {
-	// 检查ChildPath是否以"ParentPath."开头
+	// Check whether ChildPath starts with "ParentPath." | 检查ChildPath是否以"ParentPath."开头
 	return ChildPath.StartsWith(ParentPath + TEXT("."));
 }
 
@@ -345,10 +345,10 @@ bool MCPH_THIS_CLASS::IsChildOf(const FString& ChildPath, const FString& ParentP
 
 void MCPH_THIS_CLASS::RemoveConflictingPaths(const FString& Path, TArray<FString>& Paths) const
 {
-	// 移除所有是Path的父节点或子节点的路径
+	// Remove all paths that are a parent or child of Path | 移除所有是Path的父节点或子节点的路径
 	Paths.RemoveAll([this, &Path](const FString& ExistingPath)
 		{
-			// 如果ExistingPath是Path的父节点或子节点，则移除
+			// Remove ExistingPath if it is a parent or child of Path | 如果ExistingPath是Path的父节点或子节点，则移除
 			return IsParentOf(ExistingPath, Path) || IsChildOf(ExistingPath, Path);
 		});
 }
@@ -367,24 +367,24 @@ void MCPH_THIS_CLASS::TogglePathSelection(const FString& Path)
 		{
 			TArray<FString>* PathsArray = static_cast<TArray<FString>*>(Data);
 
-			// 检查Path是否已经被选中
+			// Check whether Path is already selected | 检查Path是否已经被选中
 			bool bWasSelected = PathsArray->Contains(Path);
 
 			if (bWasSelected)
 			{
-				// 取消选中：直接移除
+				// Deselect: remove directly | 取消选中：直接移除
 				PathsArray->Remove(Path);
 			}
 			else
 			{
-				// 选中：先移除所有冲突的路径，然后添加
+				// Select: first remove all conflicting paths, then add | 选中：先移除所有冲突的路径，然后添加
 				RemoveConflictingPaths(Path, *PathsArray);
 				PathsArray->Add(Path);
 			}
 		}
 	}
 
-	// 通知属性已更改
+	// Notify that the property changed | 通知属性已更改
 	MemberPathsHandle->NotifyPostChange(EPropertyChangeType::ValueSet);
 }
 
@@ -403,7 +403,7 @@ FText MCPH_THIS_CLASS::GetCurrentValueText() const
 		);
 	}
 
-	// 获取当前选中的路径数量
+	// Get the number of currently selected paths | 获取当前选中的路径数量
 	TArray<void*> RawData;
 	MemberPathsHandle->AccessRawData(RawData);
 
@@ -427,7 +427,7 @@ FText MCPH_THIS_CLASS::GetCurrentValueText() const
 
 	if (TotalCount == 1)
 	{
-		// 显示单个路径
+		// Show a single path | 显示单个路径
 		for (void* Data : RawData)
 		{
 			if (Data)
@@ -445,7 +445,7 @@ FText MCPH_THIS_CLASS::GetCurrentValueText() const
 		}
 	}
 
-	// 显示多个路径
+	// Show multiple paths | 显示多个路径
 	return FText::Format(
 		NSLOCTEXT("StructRecursiveMemberRef", "Multiple", "{0} :: [{1} members]"),
 		CurrentStructType->GetDisplayNameText(),
@@ -455,7 +455,7 @@ FText MCPH_THIS_CLASS::GetCurrentValueText() const
 
 FReply MCPH_THIS_CLASS::OnClearClicked()
 {
-	// 清空所有值
+	// Clear all values | 清空所有值
 	if (StructTypeHandle.IsValid())
 	{
 		StructTypeHandle->SetValue((UObject*)nullptr);

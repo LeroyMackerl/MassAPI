@@ -13,6 +13,8 @@
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "KismetCompiler.h"
 #include "NodeCompiler/Magnus_HyperNodeCompilerHandler.h"
+
+#include "MassAPIWorldContextPin.h"
 #include "K2Node_CallFunction.h"
 #include "K2Node_TemporaryVariable.h"
 #include "K2Node_ExecutionSequence.h"
@@ -140,6 +142,12 @@ void UK2Node_SetMassFlagByName::AllocateDefaultPins()
 	// Deferred pin (default false) | 延迟标志引脚（默认关闭）
 	UEdGraphPin* DeferredPin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Boolean, DeferredPinName());
 	DeferredPin->DefaultValue = TEXT("false");
+
+	// Optional WorldContext pass-through pin | 可选 WorldContext 透传引脚
+	if (bShowWorldContext)
+	{
+		MassAPIWorldContext::CreateOn(this);
+	}
 
 	Super::AllocateDefaultPins();
 
@@ -390,7 +398,18 @@ void UK2Node_SetMassFlagByName::UpdateDataSourceType()
 
 void UK2Node_SetMassFlagByName::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
+	if (PropertyChangedEvent.Property && PropertyChangedEvent.Property->GetFName() == GET_MEMBER_NAME_CHECKED(UK2Node_SetMassFlagByName, bShowWorldContext))
+	{
+		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin | 外科手术式增删引脚 —— 复刻插件内已验证的 bDeferred 模式
+		MassAPIWorldContext::SyncPinOn(this, bShowWorldContext);
+		if (UEdGraph* Graph = GetGraph())
+		{
+			Graph->NotifyNodeChanged(this);
+		}
+	}
+
 	Super::PostEditChangeProperty(PropertyChangedEvent);
+
 }
 
 //================ Blueprint.Integration																		========
@@ -485,11 +504,13 @@ virtual void Compile() override
 		if (bIsEntityMode)
 		{
 			SetFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, SetFlag_EntityByName);
+			MASSAPI_LINK_WC(SetFunctionNode);
 			Link(ArrayItemPin, FunctionInputPin(SetFunctionNode, TEXT("EntityHandle")));
 		}
 		else
 		{
 			SetFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, SetFlag_TemplateByName);
+			MASSAPI_LINK_WC(SetFunctionNode);
 			Link(ArrayItemPin, FunctionInputPin(SetFunctionNode, TEXT("TemplateData")));
 		}
 
@@ -535,10 +556,12 @@ virtual void Compile() override
 		{
 			case EMassFragmentSourceDataType::EntityHandle:
 				SetFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, SetFlag_EntityByName);
+				MASSAPI_LINK_WC(SetFunctionNode);
 				FunctionDataSourcePinName = TEXT("EntityHandle");
 				break;
 			case EMassFragmentSourceDataType::EntityTemplateData:
 				SetFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, SetFlag_TemplateByName);
+				MASSAPI_LINK_WC(SetFunctionNode);
 				FunctionDataSourcePinName = TEXT("TemplateData");
 				break;
 			default:

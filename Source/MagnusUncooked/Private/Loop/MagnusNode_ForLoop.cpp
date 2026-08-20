@@ -1,10 +1,6 @@
+// Copyright 2026 Ember. All Rights Reserved.
+
 #if WITH_EDITOR
-
-
-/*
-* Magnus Nodes
-* Author: Ember, All Rights Reserved.
-*/
 
 #include "Loop/MagnusNode_ForLoop.h"
 
@@ -30,7 +26,7 @@ FText UMagnusNode_ForLoop::GetNodeTitle(ENodeTitleType::Type TitleType) const
 	{
 		FString Title = TEXT("For Loop");
 
-		// 如果支持中断，则在末尾添加"With Break"
+		// Append "With Break" to the title when break is supported | 如果支持中断，则在末尾添加"With Break"
 		if (CouldBreak)
 		{
 			Title += TEXT(" With Break");
@@ -188,7 +184,7 @@ HNCH_StartExpandNode(UMagnusNode_ForLoop)
 	{
 		static UClass* MathLibClass = UKismetMathLibrary::StaticClass();
 
-		// 1. 创建临时变量
+		// 1. Create temporary variables | 1. 创建临时变量
 		UK2Node_TemporaryVariable* LoopCounterNode = SpawnTempVarNode(UEdGraphSchema_K2::PC_Int);
 		UEdGraphPin* LoopCounterPin = TempValuePin(LoopCounterNode);
 
@@ -201,17 +197,17 @@ HNCH_StartExpandNode(UMagnusNode_ForLoop)
 		UK2Node_TemporaryVariable* IncrementValueNode = SpawnTempVarNode(UEdGraphSchema_K2::PC_Int);
 		UEdGraphPin* IncrementValuePin = TempValuePin(IncrementValueNode);
 
-		// 2. 初始化逻辑
+		// 2. Initialization logic | 2. 初始化逻辑
 		// BreakFlag = false
 		UK2Node_AssignmentStatement* InitBreakFlagNode = SpawnAssignNode(BreakFlagPin, "false");
 		Link(ProxyExecPin(), ExecPin(InitBreakFlagNode));
 
-		// 缓存 LastIndex
+		// Cache LastIndex | 缓存 LastIndex
 		UK2Node_AssignmentStatement* LastIndexAssignNode = SpawnAssignNode(LastIndexVarPin);
 		Link(ThenPin(InitBreakFlagNode), ExecPin(LastIndexAssignNode));
 		Link(ProxyPin(OwnerNode->LastIndexName), AssignValuePin(LastIndexAssignNode));
 
-		// 确定遍历方向 (First > Last ?)
+		// Determine iteration direction (First > Last ?) | 确定遍历方向 (First > Last ?)
 		UK2Node_CallFunction* CompareNode = SpawnNode<UK2Node_CallFunction>();
 		CompareNode->SetFromFunction(MathLibClass->FindFunctionByName(GET_FUNCTION_NAME_CHECKED(UKismetMathLibrary, Greater_IntInt)));
 		CompareNode->AllocateDefaultPins();
@@ -222,22 +218,22 @@ HNCH_StartExpandNode(UMagnusNode_ForLoop)
 		Link(ThenPin(LastIndexAssignNode), ExecPin(DirBranchNode));
 		Link(FunctionReturnPin(CompareNode), BranchConditionPin(DirBranchNode));
 
-		// 设置步长 (Increment Value)
+		// Set the step (Increment Value) | 设置步长 (Increment Value)
 		UK2Node_AssignmentStatement* SetDecNode = SpawnAssignNode(IncrementValuePin, "-1");
 		UK2Node_AssignmentStatement* SetIncNode = SpawnAssignNode(IncrementValuePin, "1");
 
 		Link(BranchTruePin(DirBranchNode), ExecPin(SetDecNode));
 		Link(BranchFalsePin(DirBranchNode), ExecPin(SetIncNode));
 
-		// 初始化 Loop Counter = FirstIndex
+		// Initialize Loop Counter = FirstIndex | 初始化 Loop Counter = FirstIndex
 		UK2Node_AssignmentStatement* InitLoopCounterNode = SpawnAssignNode(LoopCounterPin);
 		Link(ProxyPin(OwnerNode->FirstIndexName), AssignValuePin(InitLoopCounterNode));
 
-		// 连接两条路径到 LoopCounter 初始化
+		// Link both paths into the LoopCounter init | 连接两条路径到 LoopCounter 初始化
 		Link(ThenPin(SetDecNode), ExecPin(InitLoopCounterNode));
 		Link(ThenPin(SetIncNode), ExecPin(InitLoopCounterNode));
 
-		// 3. 循环条件逻辑
+		// 3. Loop condition logic | 3. 循环条件逻辑
 		// StopValue = LastIndex + IncrementValue
 		UK2Node_CallFunction* StopValueCalcNode = SpawnNode<UK2Node_CallFunction>();
 		StopValueCalcNode->SetFromFunction(MathLibClass->FindFunctionByName(GET_FUNCTION_NAME_CHECKED(UKismetMathLibrary, Add_IntInt)));
@@ -265,7 +261,7 @@ HNCH_StartExpandNode(UMagnusNode_ForLoop)
 		Link(FunctionReturnPin(ConditionEqualNode), FunctionInputPin(CombinedConditionNode, "A"));
 		Link(FunctionReturnPin(NotBreakNode), FunctionInputPin(CombinedConditionNode, "B"));
 
-		// 4. 循环结构
+		// 4. Loop structure | 4. 循环结构
 		UK2Node_IfThenElse* LoopBranchNode = SpawnBranchNode();
 		Link(ThenPin(InitLoopCounterNode), ExecPin(LoopBranchNode));
 		Link(FunctionReturnPin(CombinedConditionNode), BranchConditionPin(LoopBranchNode));
@@ -273,11 +269,11 @@ HNCH_StartExpandNode(UMagnusNode_ForLoop)
 		UK2Node_ExecutionSequence* SequenceNode = SpawnSequenceNode();
 		Link(BranchTruePin(LoopBranchNode), ExecPin(SequenceNode));
 
-		// 5. 循环体输出
+		// 5. Loop body outputs | 5. 循环体输出
 		Link(SequenceOutPin(SequenceNode, 0), ProxyPin(OwnerNode->LoopBodyPinName));
 		Link(LoopCounterPin, ProxyPin(OwnerNode->IndexPinName));
 
-		// 6. 步进逻辑
+		// 6. Step logic | 6. 步进逻辑
 		UK2Node_CallFunction* IncrementNode = SpawnNode<UK2Node_CallFunction>();
 		IncrementNode->SetFromFunction(MathLibClass->FindFunctionByName(GET_FUNCTION_NAME_CHECKED(UKismetMathLibrary, Add_IntInt)));
 		IncrementNode->AllocateDefaultPins();
@@ -289,13 +285,13 @@ HNCH_StartExpandNode(UMagnusNode_ForLoop)
 		Link(FunctionReturnPin(IncrementNode), AssignValuePin(UpdateLoopCounterNode));
 		Link(ThenPin(UpdateLoopCounterNode), ExecPin(LoopBranchNode)); // Loop Back
 
-		// 7. Completed 和 Break 处理
-		// 创建合并节点用于处理 Loop False 和 Break 之后的流程
+		// 7. Completed and Break handling | 7. Completed 和 Break 处理
+		// Create a merge node for the flow after Loop False and Break | 创建合并节点用于处理 Loop False 和 Break 之后的流程
 		UK2Node_ExecutionSequence* CompletedMergerNode = SpawnSequenceNode();
 		Link(BranchFalsePin(LoopBranchNode), ExecPin(CompletedMergerNode));
 		Link(SequenceOutPin(CompletedMergerNode, 0), ProxyPin(UEdGraphSchema_K2::PN_Completed));
 
-		// Break 逻辑
+		// Break logic | Break 逻辑
 		UK2Node_AssignmentStatement* SetBreakFlagNode = SpawnAssignNode(BreakFlagPin, "true");
 		Link(ProxyPin(OwnerNode->BreakPinName), ExecPin(SetBreakFlagNode));
 		Link(ThenPin(SetBreakFlagNode), ExecPin(CompletedMergerNode));

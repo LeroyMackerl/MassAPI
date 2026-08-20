@@ -13,6 +13,8 @@
 #include "KismetCompiler.h"
 #include "NodeCompiler/Magnus_HyperNodeCompilerHandler.h"
 
+#include "MassAPIWorldContextPin.h"
+
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 namespace UK2Node_ForEachMatchingEntitiesHelper
@@ -59,26 +61,32 @@ FLinearColor UK2Node_ForEachMatchingEntities::GetNodeTitleColor() const
 
 void UK2Node_ForEachMatchingEntities::AllocateDefaultPins()
 {
-	// 创建输入执行引脚
+	// Create the input exec pin | 创建输入执行引脚
 	CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Exec, UEdGraphSchema_K2::PN_Execute);
 
-	// 创建Query引脚（引用类型）
+	// Create the Query pin (reference type) | 创建Query引脚（引用类型）
 	UEdGraphPin* QueryPin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Struct, FEntityQuery::StaticStruct(), QueryPinName());
 	QueryPin->PinType.bIsReference = true;
 
-	// 创建输出执行引脚
-	// LoopBody - 每次迭代时执行
+	// Create the output exec pin | 创建输出执行引脚
+	// LoopBody - executed each iteration | LoopBody - 每次迭代时执行
 	CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Exec, LoopBodyPinName());
 
-	// 创建输出数据引脚
-	// Element - 当前实体
+	// Create the output data pin | 创建输出数据引脚
+	// Element - current entity | Element - 当前实体
 	UEdGraphPin* ElementPin = CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Struct, FEntityHandle::StaticStruct(), ElementPinName());
 
-	// Index - 当前索引
+	// Index - current index | Index - 当前索引
 	UEdGraphPin* IndexPin = CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Int, IndexPinName());
 
-	// Completed - 循环完成后执行
+	// Completed - executed after the loop finishes | Completed - 循环完成后执行
 	CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Exec, CompletedPinName());
+
+	// Optional WorldContext pass-through pin | 可选 WorldContext 透传引脚
+	if (bShowWorldContext)
+	{
+		MassAPIWorldContext::CreateOn(this);
+	}
 
 	Super::AllocateDefaultPins();
 }
@@ -98,6 +106,24 @@ void UK2Node_ForEachMatchingEntities::GetMenuActions(FBlueprintActionDatabaseReg
 
 //================ Compiler.Handler																				========
 
+
+//———————— Pin.ValueChange																					————
+
+void UK2Node_ForEachMatchingEntities::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
+{
+	if (PropertyChangedEvent.Property && PropertyChangedEvent.Property->GetFName() == GET_MEMBER_NAME_CHECKED(UK2Node_ForEachMatchingEntities, bShowWorldContext))
+	{
+		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin | 外科手术式增删引脚 —— 复刻插件内已验证的 bDeferred 模式
+		MassAPIWorldContext::SyncPinOn(this, bShowWorldContext);
+		if (UEdGraph* Graph = GetGraph())
+		{
+			Graph->NotifyNodeChanged(this);
+		}
+	}
+
+	Super::PostEditChangeProperty(PropertyChangedEvent);
+}
+
 HNCH_StartExpandNode(UK2Node_ForEachMatchingEntities)
 
 virtual void Compile() override
@@ -106,11 +132,13 @@ virtual void Compile() override
 
 	// 1. Run query + store entity list, return cursor ID | 执行查询+缓存实体列表，返回游标ID
 	UK2Node_CallFunction* CursorSetup = HNCH_SpawnFunctionNode(UMassAPIFuncLib, BeginEntityForEach);
+	MASSAPI_LINK_WC(CursorSetup);
 	Link(ProxyExecPin(), ExecPin(CursorSetup));
 	Link(ProxyPin(UK2Node_ForEachMatchingEntities::QueryPinName()), FunctionInputPin(CursorSetup, TEXT("Query")));
 
 	// 2. Step cursor → returns bool + fills Element/Index when true | 步进游标 → 返回bool，为true时填充Element/Index
 	UK2Node_CallFunction* CursorStep = HNCH_SpawnFunctionNode(UMassAPIFuncLib, AdvanceEntityForEach);
+	MASSAPI_LINK_WC(CursorStep);
 	Link(ThenPin(CursorSetup), ExecPin(CursorStep));
 	Link(FunctionReturnPin(CursorSetup), FunctionInputPin(CursorStep, TEXT("IterId")));
 

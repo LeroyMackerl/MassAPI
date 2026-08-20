@@ -100,7 +100,7 @@ void UK2Node_MakeLiteralFlagName::ExpandNode(FKismetCompilerContext& CompilerCon
 		{
 			// The pin factory already wrote the selected FName into DefaultValue.
 			// We use MovePinLinksToIntermediate to forward it as a compile-time literal. |
-			// 引脚工厂已经将选中的 FName 写入了 DefaultValue，编译时作为字面量输出。
+			// | 引脚工厂已经将选中的 FName 写入了 DefaultValue，编译时作为字面量输出。
 			OutputPin->DefaultValue = InputPin->DefaultValue;
 		}
 

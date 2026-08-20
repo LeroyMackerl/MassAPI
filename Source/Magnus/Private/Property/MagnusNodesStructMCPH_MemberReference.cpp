@@ -18,30 +18,30 @@ BEGIN_MCPH_IMPLEMENT(FStructMemberReference)
 
 MCPH_HEADER_IMPLEMENT
 {
-	// 保存主属性句柄
+	// Save the main property handle | 保存主属性句柄
 	this->MainPropertyHandle = PropertyHandle;
 
-// 获取子属性句柄
+// Get child property handle | 获取子属性句柄
 StructTypeHandle = PropertyHandle->GetChildHandle(GET_MEMBER_NAME_CHECKED(FStructMemberReference, StructType));
 MemberPathHandle = PropertyHandle->GetChildHandle(GET_MEMBER_NAME_CHECKED(FStructMemberReference, MemberPath));
 
-// 从 Meta 加载过滤器
+// Load filter from Meta | 从 Meta 加载过滤器
 LoadFilterFromMeta();
 
-// 获取当前结构体类型
+// Get current struct type | 获取当前结构体类型
 if (StructTypeHandle.IsValid())
 {
 	UObject* StructObject = nullptr;
 	StructTypeHandle->GetValue(StructObject);
 	CurrentStructType = Cast<UScriptStruct>(StructObject);
 
-	// 监听 StructType 变化
+	// Watch for StructType changes | 监听 StructType 变化
 	StructTypeHandle->SetOnPropertyValueChanged(
 		FSimpleDelegate::CreateSP(this, &MCPH_THIS_CLASS::OnStructTypeChanged)
 	);
 }
 
-/*// 构建 Header
+/*// Build the header row | 构建 Header
 HeaderRow
 	.NameContent()
 	[
@@ -52,7 +52,7 @@ HeaderRow
 	.MaxDesiredWidth(600.0f)
 	[
 		SNew(SHorizontalBox)
-		// 显示当前值
+		// Show current value | 显示当前值
 		+ SHorizontalBox::Slot()
 		.FillWidth(1.0f)
 		.VAlign(VAlign_Center)
@@ -67,13 +67,13 @@ HeaderRow
 
 MCPH_CHILDREN_IMPLEMENT
 {
-	// 只构建第一层成员（应用过滤）
+	// Build only first-level member rows (filter applied) | 只构建第一层成员（应用过滤）
 	BuildFirstLevelMemberRows(ChildBuilder);
 }
 
 void MCPH_THIS_CLASS::BuildFirstLevelMemberRows(IDetailChildrenBuilder& ChildBuilder)
 {
-	// 每次重新读取结构体类型（确保获取最新值）
+	// Re-read the struct type each time (ensure latest value) | 每次重新读取结构体类型（确保获取最新值）
 	UScriptStruct* StructType = nullptr;
 	if (StructTypeHandle.IsValid())
 	{
@@ -81,21 +81,21 @@ void MCPH_THIS_CLASS::BuildFirstLevelMemberRows(IDetailChildrenBuilder& ChildBui
 		StructTypeHandle->GetValue(StructObject);
 		StructType = Cast<UScriptStruct>(StructObject);
 
-		// 同步更新缓存
+		// Update the cache in sync | 同步更新缓存
 		CurrentStructType = StructType;
 	}
 
 	if (!StructType)
 		return;
 
-	// 只遍历第一层成员
+	// Iterate first-level members only | 只遍历第一层成员
 	for (TFieldIterator<FProperty> It(StructType); It; ++It)
 	{
 		FProperty* Property = *It;
 		if (!Property)
 			continue;
 
-		// ====== 应用过滤器 ======
+		// ====== Apply filter | 应用过滤器 ======
 		if (!ShouldShowProperty(Property))
 			continue;
 
@@ -103,7 +103,7 @@ void MCPH_THIS_CLASS::BuildFirstLevelMemberRows(IDetailChildrenBuilder& ChildBui
 		FString PropertyType = Property->GetCPPType();
 		FText PropertyDisplayName = Property->GetDisplayNameText();
 
-		// 创建单选按钮行
+		// Create a radio-button row | 创建单选按钮行
 		ChildBuilder.AddCustomRow(PropertyDisplayName)
 			.NameContent()
 			[
@@ -128,7 +128,7 @@ void MCPH_THIS_CLASS::BuildFirstLevelMemberRows(IDetailChildrenBuilder& ChildBui
 									}
 								})
 					]
-				// 成员名称
+				// Member name | 成员名称
 				+ SHorizontalBox::Slot()
 					.FillWidth(1.0f)
 					.VAlign(VAlign_Center)
@@ -141,7 +141,7 @@ void MCPH_THIS_CLASS::BuildFirstLevelMemberRows(IDetailChildrenBuilder& ChildBui
 			]
 		.ValueContent()
 			[
-				// 类型信息
+				// Type information | 类型信息
 				SNew(STextBlock)
 					.Text(FText::FromString(PropertyType))
 					.Font(IDetailLayoutBuilder::GetDetailFont())
@@ -152,7 +152,7 @@ void MCPH_THIS_CLASS::BuildFirstLevelMemberRows(IDetailChildrenBuilder& ChildBui
 
 void MCPH_THIS_CLASS::OnStructTypeChanged()
 {
-	// 更新当前结构体类型
+	// Update the current struct type | 更新当前结构体类型
 	if (StructTypeHandle.IsValid())
 	{
 		UObject* StructObject = nullptr;
@@ -160,7 +160,7 @@ void MCPH_THIS_CLASS::OnStructTypeChanged()
 		CurrentStructType = Cast<UScriptStruct>(StructObject);
 	}
 
-	// 清空成员路径
+	// Clear the member path | 清空成员路径
 	if (MemberPathHandle.IsValid())
 	{
 		MemberPathHandle->SetValue(FString());
@@ -213,7 +213,7 @@ FText MCPH_THIS_CLASS::GetCurrentValueText() const
 	);
 }
 
-//====== 过滤相关实现 ======
+//====== Filter-related implementation | 过滤相关实现 ======
 
 void MCPH_THIS_CLASS::LoadFilterFromMeta()
 {
@@ -222,16 +222,16 @@ void MCPH_THIS_CLASS::LoadFilterFromMeta()
 	if (!MainPropertyHandle.IsValid())
 		return;
 
-	// 读取 meta 标签 "PropertyFilter"
+	// Read the meta tag "PropertyFilter" | 读取 meta 标签 "PropertyFilter"
 	const FString& FilterString = MainPropertyHandle->GetMetaData(TEXT("PropertyFilter"));
 
 	if (FilterString.IsEmpty())
 	{
-		// 无过滤器，显示所有属性
+		// No filter, show all properties | 无过滤器，显示所有属性
 		return;
 	}
 
-	// 内置过滤器快捷方式
+	// Built-in filter shortcuts | 内置过滤器快捷方式
 	if (FilterString.Equals(TEXT("ContainerOnly"), ESearchCase::IgnoreCase))
 	{
 		CurrentFilterFunc = [this](const FProperty* Property) -> bool
@@ -259,7 +259,7 @@ void MCPH_THIS_CLASS::LoadFilterFromMeta()
 		return;
 	}
 
-	// 从全局注册表查找自定义过滤器
+	// Look up custom filter in the global registry | 从全局注册表查找自定义过滤器
 	FName FilterName(*FilterString);
 	if (FPropertyFilterFunc* RegisteredFilter = FStructMemberPropertyFilterRegistry::GetFilter(FilterName))
 	{
@@ -267,7 +267,7 @@ void MCPH_THIS_CLASS::LoadFilterFromMeta()
 	}
 	else
 	{
-		// 过滤器未找到，输出警告
+		// Filter not found, log a warning | 过滤器未找到，输出警告
 		UE_LOG(LogTemp, Warning, TEXT("FStructMemberReference: Property filter '%s' not found. Showing all properties."), *FilterString);
 	}
 }
@@ -277,22 +277,22 @@ bool MCPH_THIS_CLASS::ShouldShowProperty(const FProperty* Property) const
 	if (!Property)
 		return false;
 
-	// 如果没有过滤器，显示所有属性
+	// If no filter, show all properties | 如果没有过滤器，显示所有属性
 	if (!CurrentFilterFunc)
 		return true;
 
-	// 应用过滤器
+	// Apply the filter | 应用过滤器
 	return CurrentFilterFunc(Property);
 }
 
-//====== 内置过滤器辅助函数 ======
+//====== Built-in filter helpers | 内置过滤器辅助函数 ======
 
 bool MCPH_THIS_CLASS::IsContainerProperty(const FProperty* Property)
 {
 	if (!Property)
 		return false;
 
-	// 检查是否是容器类型
+	// Check whether it is a container type | 检查是否是容器类型
 	return Property->IsA<FArrayProperty>() ||
 		Property->IsA<FSetProperty>() ||
 		Property->IsA<FMapProperty>();
@@ -303,7 +303,7 @@ bool MCPH_THIS_CLASS::IsSingleProperty(const FProperty* Property)
 	if (!Property)
 		return false;
 
-	// 不是容器类型就是单一类型
+	// Not a container type means single type | 不是容器类型就是单一类型
 	return !IsContainerProperty(Property);
 }
 
@@ -312,7 +312,7 @@ bool MCPH_THIS_CLASS::IsNumericProperty(const FProperty* Property)
 	if (!Property)
 		return false;
 
-	// 检查是否是数值类型
+	// Check whether it is a numeric type | 检查是否是数值类型
 	return Property->IsA<FIntProperty>() ||
 		Property->IsA<FInt64Property>() ||
 		Property->IsA<FUInt32Property>() ||

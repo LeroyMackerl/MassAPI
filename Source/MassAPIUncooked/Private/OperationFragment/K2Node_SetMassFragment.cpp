@@ -14,6 +14,8 @@
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "KismetCompiler.h"
 #include "NodeCompiler/Magnus_HyperNodeCompilerHandler.h"
+
+#include "MassAPIWorldContextPin.h"
 #include "Struct/K2Node_SetStructRecursiveMember.h"
 #include "K2Node_VariableSet.h"
 #include "K2Node_TemporaryVariable.h"
@@ -28,7 +30,7 @@
 
 namespace UK2Node_SetMembersInFragmentHelper
 {
-	// DataSource类型到标题的映射
+	// Map of DataSource type to title | DataSource类型到标题的映射
 	static const TMap<EMassFragmentSourceDataType, FString> DataSourceTypeTitles =
 	{
 		{ EMassFragmentSourceDataType::None,					TEXT("SetMassFragment") },
@@ -172,7 +174,7 @@ void UK2Node_SetMassFragment::AllocateDefaultPins()
 	if (!bSetMember)
 	{
 		UEdGraphPin* FragmentInPin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Wildcard, FragmentInPinName());
-		FragmentInPin->PinType.bIsReference = false;  // 使用值传递，允许字面值输入
+		FragmentInPin->PinType.bIsReference = false;  // Pass by value, allows literal input | 使用值传递，允许字面值输入
 	}
 
 	// 3. Deferred Pin
@@ -183,6 +185,12 @@ void UK2Node_SetMassFragment::AllocateDefaultPins()
 	// In standard allocation, we don't usually create this unless we know bDeferred is true.
 	// However, Super::AllocateDefaultPins() is just the start.
 	// Reconstruction/Value changes handle the visibility logic mostly.
+
+	// Optional WorldContext pass-through pin | 可选 WorldContext 透传引脚
+	if (bShowWorldContext)
+	{
+		MassAPIWorldContext::CreateOn(this);
+	}
 
 	Super::AllocateDefaultPins();
 
@@ -410,20 +418,20 @@ void UK2Node_SetMassFragment::PinDefaultValueChanged(UEdGraphPin* Pin)
 
 bool UK2Node_SetMassFragment::IsConnectionDisallowed(const UEdGraphPin* MyPin, const UEdGraphPin* OtherPin, FString& OutReason) const
 {
-	// 限制DataSource引脚只能连接FEntityHandle或FEntityTemplateData
+	// Restrict the DataSource pin to FEntityHandle or FEntityTemplateData connections | 限制DataSource引脚只能连接FEntityHandle或FEntityTemplateData
 	if (MyPin && MyPin->PinName == DataSourcePinName())
 	{
-		// 不允许连接到Wildcard
+		// Disallow connecting to Wildcard | 不允许连接到Wildcard
 		if (OtherPin->PinType.PinCategory == UEdGraphSchema_K2::PC_Wildcard)
 		{
 			OutReason = TEXT("DataSource cannot connect to Wildcard. It must be either FEntityHandle or FEntityTemplateData.");
 			return true;
 		}
 
-		// 检查是否为有效的结构体类型
+		// Check whether it is a valid struct type | 检查是否为有效的结构体类型
 		if (const UScriptStruct* PinStruct = Cast<UScriptStruct>(OtherPin->PinType.PinSubCategoryObject.Get()))
 		{
-			// 只允许这两种类型
+			// Only these two types are allowed | 只允许这两种类型
 			if (PinStruct != FEntityHandle::StaticStruct() && PinStruct != FEntityTemplateData::StaticStruct())
 			{
 				OutReason = TEXT("DataSource must be either FEntityHandle or FEntityTemplateData.");
@@ -432,13 +440,13 @@ bool UK2Node_SetMassFragment::IsConnectionDisallowed(const UEdGraphPin* MyPin, c
 		}
 		else
 		{
-			// 不是结构体类型，拒绝连接
+			// Not a struct type, reject the connection | 不是结构体类型，拒绝连接
 			OutReason = TEXT("DataSource must be either FEntityHandle or FEntityTemplateData.");
 			return true;
 		}
 	}
 
-	// 限制FragmentType引脚只能连接有效的Fragment结构体
+	// Restrict the FragmentType pin to valid Fragment structs | 限制FragmentType引脚只能连接有效的Fragment结构体
 	if (MyPin && MyPin->PinName == FragmentTypePinName())
 	{
 		if (const UScriptStruct* PinStruct = Cast<UScriptStruct>(OtherPin->PinType.PinSubCategoryObject.Get()))
@@ -451,25 +459,25 @@ bool UK2Node_SetMassFragment::IsConnectionDisallowed(const UEdGraphPin* MyPin, c
 		}
 	}
 
-	// 限制FragmentIn引脚：当FragmentType为None时，只能连接4种特定的Fragment类型
+	// Restrict the FragmentIn pin: when FragmentType is None, only 4 specific Fragment types may connect | 限制FragmentIn引脚：当FragmentType为None时，只能连接4种特定的Fragment类型
 	if (MyPin && MyPin->PinName == FragmentInPinName())
 	{
-		// 检查FragmentType引脚是否为None
+		// Check whether the FragmentType pin is None | 检查FragmentType引脚是否为None
 		UScriptStruct* CurrentFragmentType = GetFragmentStruct();
 		if (!CurrentFragmentType)
 		{
-			// FragmentType为None，检查连接的引脚类型
+			// FragmentType is None, check the connected pin type | FragmentType为None，检查连接的引脚类型
 			if (OtherPin->PinType.PinCategory == UEdGraphSchema_K2::PC_Wildcard)
 			{
-				// 不允许连接到Wildcard
+				// Disallow connecting to Wildcard | 不允许连接到Wildcard
 				OutReason = TEXT("InFragment cannot connect to Wildcard when FragmentType is None. Please connect a specific Fragment type first.");
 				return true;
 			}
 
-			// 检查是否为结构体类型
+			// Check whether it is a struct type | 检查是否为结构体类型
 			if (const UScriptStruct* PinStruct = Cast<UScriptStruct>(OtherPin->PinType.PinSubCategoryObject.Get()))
 			{
-				// 检查是否是有效的Fragment类型
+				// Check whether it is a valid Fragment type | 检查是否是有效的Fragment类型
 				if (!IsValidFragmentStruct(PinStruct))
 				{
 					OutReason = TEXT("InFragment must be one of: FMassFragment, FMassChunkFragment, FMassSharedFragment, or FMassConstSharedFragment.");
@@ -478,7 +486,7 @@ bool UK2Node_SetMassFragment::IsConnectionDisallowed(const UEdGraphPin* MyPin, c
 			}
 			else
 			{
-				// 不是结构体类型，拒绝连接
+				// Not a struct type, reject the connection | 不是结构体类型，拒绝连接
 				OutReason = TEXT("InFragment must be a valid Mass Fragment struct type.");
 				return true;
 			}
@@ -492,7 +500,7 @@ void UK2Node_SetMassFragment::NotifyPinConnectionListChanged(UEdGraphPin* Pin)
 {
 	Super::NotifyPinConnectionListChanged(Pin);
 
-	// 当DataSource引脚连接改变时，更新引脚类型和缓存
+	// When the DataSource pin connection changes, update pin type and cache | 当DataSource引脚连接改变时，更新引脚类型和缓存
 	if (Pin && Pin->PinName == DataSourcePinName())
 	{
 		UEdGraphPin* DataSourcePin = FindPin(DataSourcePinName());
@@ -500,29 +508,29 @@ void UK2Node_SetMassFragment::NotifyPinConnectionListChanged(UEdGraphPin* Pin)
 		{
 			if (DataSourcePin->LinkedTo.Num() > 0)
 			{
-				// 有连接，同步类型
+				// Connected: sync the type | 有连接，同步类型
 				UEdGraphPin* LinkedPin = DataSourcePin->LinkedTo[0];
 				if (LinkedPin && LinkedPin->PinType.PinSubCategoryObject.IsValid())
 				{
 					DataSourcePin->PinType = LinkedPin->PinType;
-					DataSourcePin->PinType.bIsReference = true; // 确保引用标志被保留
+					DataSourcePin->PinType.bIsReference = true; // Make sure the reference flag is kept | 确保引用标志被保留
 				}
 			}
 			else
 			{
-				// 断开连接，恢复为Wildcard
+				// Disconnected: restore Wildcard | 断开连接，恢复为Wildcard
 				DataSourcePin->PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
 				DataSourcePin->PinType.PinSubCategoryObject = nullptr;
-				DataSourcePin->PinType.bIsReference = true; // 确保引用标志被保留
+				DataSourcePin->PinType.bIsReference = true; // Make sure the reference flag is kept | 确保引用标志被保留
 			}
 
-			// 更新缓存的类型
+			// Update the cached type | 更新缓存的类型
 			UpdateDataSourceType();
 			GetGraph()->NotifyNodeChanged(this);
 		}
 	}
 
-	// 当FragmentType引脚连接改变时，更新Fragment输入引脚类型
+	// When the FragmentType pin connection changes, update the Fragment input pin type | 当FragmentType引脚连接改变时，更新Fragment输入引脚类型
 	if (Pin && Pin->PinName == FragmentTypePinName())
 	{
 		if (Pin->LinkedTo.Num() == 0)
@@ -531,7 +539,7 @@ void UK2Node_SetMassFragment::NotifyPinConnectionListChanged(UEdGraphPin* Pin)
 		}
 	}
 
-	// 当FragmentIn引脚连接改变时，自动更新FragmentType（如果当前为None）
+	// When the FragmentIn pin connection changes, auto-update FragmentType (if currently None) | 当FragmentIn引脚连接改变时，自动更新FragmentType（如果当前为None）
 	if (Pin && Pin->PinName == FragmentInPinName())
 	{
 		UEdGraphPin* FragmentInPin = FindPin(FragmentInPinName());
@@ -541,11 +549,11 @@ void UK2Node_SetMassFragment::NotifyPinConnectionListChanged(UEdGraphPin* Pin)
 		{
 			if (FragmentInPin->LinkedTo.Num() > 0)
 			{
-				// 有连接，检查FragmentType是否为None
+				// Connected: check whether FragmentType is None | 有连接，检查FragmentType是否为None
 				UScriptStruct* CurrentFragmentType = GetFragmentStruct();
 				if (!CurrentFragmentType)
 				{
-					// FragmentType为None，从连接的引脚获取类型并更新
+					// FragmentType is None: take the type from the connected pin and update | FragmentType为None，从连接的引脚获取类型并更新
 					UEdGraphPin* LinkedPin = FragmentInPin->LinkedTo[0];
 					if (LinkedPin && LinkedPin->PinType.PinSubCategoryObject.IsValid())
 					{
@@ -553,12 +561,12 @@ void UK2Node_SetMassFragment::NotifyPinConnectionListChanged(UEdGraphPin* Pin)
 						{
 							if (IsValidFragmentStruct(ConnectedStruct))
 							{
-								// 更新FragmentType引脚和FragmentIn引脚的类型
+								// Update the FragmentType pin and FragmentIn pin types | 更新FragmentType引脚和FragmentIn引脚的类型
 								FragmentTypePin->DefaultObject = ConnectedStruct;
 								FragmentInPin->PinType.PinCategory = UEdGraphSchema_K2::PC_Struct;
 								FragmentInPin->PinType.PinSubCategoryObject = ConnectedStruct;
 
-								// 触发Fragment类型改变事件
+								// Fire the fragment type changed event | 触发Fragment类型改变事件
 								if (FragmentTypePin->GetOwningNode())
 								{
 									FragmentTypePin->GetOwningNode()->PinDefaultValueChanged(FragmentTypePin);
@@ -569,7 +577,7 @@ void UK2Node_SetMassFragment::NotifyPinConnectionListChanged(UEdGraphPin* Pin)
 				}
 				else
 				{
-					// FragmentType不为None，同步FragmentIn引脚类型
+					// FragmentType is not None: sync the FragmentIn pin type | FragmentType不为None，同步FragmentIn引脚类型
 					if (FragmentInPin->PinType.PinSubCategoryObject != CurrentFragmentType)
 					{
 						FragmentInPin->PinType.PinCategory = UEdGraphSchema_K2::PC_Struct;
@@ -579,7 +587,7 @@ void UK2Node_SetMassFragment::NotifyPinConnectionListChanged(UEdGraphPin* Pin)
 			}
 			else
 			{
-				// 断开连接，FragmentIn恢复为Wildcard（如果FragmentType为None）
+				// Disconnected: restore FragmentIn to Wildcard (when FragmentType is None) | 断开连接，FragmentIn恢复为Wildcard（如果FragmentType为None）
 				UScriptStruct* CurrentFragmentType = GetFragmentStruct();
 				if (!CurrentFragmentType && FragmentInPin->PinType.PinCategory != UEdGraphSchema_K2::PC_Wildcard)
 				{
@@ -657,15 +665,15 @@ void UK2Node_SetMassFragment::OnFragmentTypeChanged()
 
 	bool bPinTypeChanged = false;
 
-	// 如果是设置成员模式，更新StructMemberReference并调用OnMemberReferenceChanged
+	// In set-member mode, update StructMemberReference and call OnMemberReferenceChanged | 如果是设置成员模式，更新StructMemberReference并调用OnMemberReferenceChanged
 	if (bSetMember)
 	{
-		// 同步StructType到StructMemberReference
+		// Sync StructType into StructMemberReference | 同步StructType到StructMemberReference
 		if (StructMemberReference.StructType != SelectedStruct)
 		{
 			StructMemberReference.StructType = SelectedStruct;
 
-			// 验证现有的MemberPaths是否在新结构体中有效
+			// Validate that existing MemberPaths are still valid in the new struct | 验证现有的MemberPaths是否在新结构体中有效
 			if (SelectedStruct)
 			{
 				TArray<FString> ValidPaths;
@@ -678,7 +686,7 @@ void UK2Node_SetMassFragment::OnFragmentTypeChanged()
 					}
 				}
 
-				// 如果有路径无效，更新MemberPaths
+				// If any path is invalid, update MemberPaths | 如果有路径无效，更新MemberPaths
 				if (ValidPaths.Num() != StructMemberReference.MemberPaths.Num())
 				{
 					StructMemberReference.MemberPaths = ValidPaths;
@@ -686,16 +694,16 @@ void UK2Node_SetMassFragment::OnFragmentTypeChanged()
 			}
 			else
 			{
-				// SelectedStruct为None，清空MemberPaths
+				// SelectedStruct is None: clear MemberPaths | SelectedStruct为None，清空MemberPaths
 				StructMemberReference.MemberPaths.Empty();
 			}
 
-			// 更新成员输入引脚
+			// Update the member input pins | 更新成员输入引脚
 			OnMemberReferenceChanged();
 			bPinTypeChanged = true;
 		}
 
-		// 设置成员模式下不应该有FragmentIn引脚，确保隐藏
+		// Set-member mode should not have a FragmentIn pin; make sure it is hidden | 设置成员模式下不应该有FragmentIn引脚，确保隐藏
 		if (FragmentInPin)
 		{
 			if (!FragmentInPin->bHidden)
@@ -708,28 +716,28 @@ void UK2Node_SetMassFragment::OnFragmentTypeChanged()
 	}
 	else
 	{
-		// 标准模式：处理FragmentIn引脚
+		// Standard mode: handle the FragmentIn pin | 标准模式：处理FragmentIn引脚
 
-		// 当FragmentType为None时，断开并隐藏FragmentIn引脚
+		// When FragmentType is None, break links and hide the FragmentIn pin | 当FragmentType为None时，断开并隐藏FragmentIn引脚
 		if (!SelectedStruct)
 		{
 			if (FragmentInPin)
 			{
-				// 断开所有连接
+				// Break all links | 断开所有连接
 				if (FragmentInPin->LinkedTo.Num() > 0)
 				{
 					FragmentInPin->BreakAllPinLinks();
 					bPinTypeChanged = true;
 				}
 
-				// 隐藏引脚
+				// Hide the pin | 隐藏引脚
 				if (!FragmentInPin->bHidden)
 				{
 					FragmentInPin->bHidden = true;
 					bPinTypeChanged = true;
 				}
 
-				// 恢复为Wildcard（保持引用类型）
+				// Restore to Wildcard (keep by-reference) | 恢复为Wildcard（保持引用类型）
 				if (FragmentInPin->PinType.PinCategory != UEdGraphSchema_K2::PC_Wildcard)
 				{
 					FragmentInPin->PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
@@ -741,7 +749,7 @@ void UK2Node_SetMassFragment::OnFragmentTypeChanged()
 		}
 		else if (FragmentInPin && IsValidFragmentStruct(SelectedStruct))
 		{
-			// FragmentType不为None，显示并更新FragmentIn引脚类型
+			// FragmentType is not None: unhide and update the FragmentIn pin type | FragmentType不为None，显示并更新FragmentIn引脚类型
 
 			// [FIX 2] CHECK SPLIT STATUS
 			// Only unhide if it's currently hidden AND it is NOT split (SubPins is empty).
@@ -752,19 +760,19 @@ void UK2Node_SetMassFragment::OnFragmentTypeChanged()
 				bPinTypeChanged = true;
 			}
 
-			// 更新引脚类型（保持引用类型）
+			// Update the pin type (keep by-reference) | 更新引脚类型（保持引用类型）
 			if (FragmentInPin->PinType.PinSubCategoryObject != SelectedStruct)
 			{
-				// 检查是否有连接，以及连接是否合法（结构体一致）
+				// Check for a link and whether it is legal (structs must match) | 检查是否有连接，以及连接是否合法（结构体一致）
 				bool bShouldBreakLinks = false;
 				if (FragmentInPin->LinkedTo.Num() > 0)
 				{
-					// 检查连接的引脚类型是否与新的SelectedStruct一致
+					// Check whether the connected pin type matches the new SelectedStruct | 检查连接的引脚类型是否与新的SelectedStruct一致
 					UEdGraphPin* LinkedPin = FragmentInPin->LinkedTo[0];
 					if (LinkedPin && LinkedPin->PinType.PinSubCategoryObject.IsValid())
 					{
 						UScriptStruct* LinkedStruct = Cast<UScriptStruct>(LinkedPin->PinType.PinSubCategoryObject.Get());
-						// 如果连接的结构体与新的结构体不一致，才断开连接
+						// Break the link only if the connected struct differs from the new one | 如果连接的结构体与新的结构体不一致，才断开连接
 						if (LinkedStruct != SelectedStruct)
 						{
 							bShouldBreakLinks = true;
@@ -772,12 +780,12 @@ void UK2Node_SetMassFragment::OnFragmentTypeChanged()
 					}
 					else
 					{
-						// 连接的引脚类型无效，断开连接
+						// Connected pin type invalid, break the link | 连接的引脚类型无效，断开连接
 						bShouldBreakLinks = true;
 					}
 				}
 
-				// 只有在需要时才断开连接
+				// Break links only when needed | 只有在需要时才断开连接
 				if (bShouldBreakLinks)
 				{
 					FragmentInPin->BreakAllPinLinks();
@@ -786,7 +794,7 @@ void UK2Node_SetMassFragment::OnFragmentTypeChanged()
 
 				FragmentInPin->PinType.PinCategory = UEdGraphSchema_K2::PC_Struct;
 				FragmentInPin->PinType.PinSubCategoryObject = SelectedStruct;
-				FragmentInPin->PinType.bIsReference = false;  // 使用值传递，允许字面值输入
+				FragmentInPin->PinType.bIsReference = false;  // Pass by value, allows literal input | 使用值传递，允许字面值输入
 				bPinTypeChanged = true;
 			}
 		}
@@ -806,7 +814,7 @@ bool UK2Node_SetMassFragment::IsValidFragmentStruct(const UScriptStruct* Struct)
 		return false;
 	}
 
-	// 检查是否是 4 种允许的 Mass Fragment 类型之一
+	// Check whether it is one of the 4 allowed Mass Fragment types | 检查是否是 4 种允许的 Mass Fragment 类型之一
 	const bool bIsMassFragment = Struct->IsChildOf(FMassFragment::StaticStruct());
 	const bool bIsChunkFragment = Struct->IsChildOf(FMassChunkFragment::StaticStruct());
 	const bool bIsSharedFragment = Struct->IsChildOf(FMassSharedFragment::StaticStruct());
@@ -963,7 +971,7 @@ void UK2Node_SetMassFragment::OnMemberReferenceChanged()
 			{
 				UEdGraphPin* NewPin = CreatePin(EGPD_Input, NewPinType.PinCategory, PinName);
 				NewPin->PinType = NewPinType;
-				NewPin->PinType.bIsReference = false;  // 使用值传递，允许字面值输入
+				NewPin->PinType.bIsReference = false;  // Pass by value, allows literal input | 使用值传递，允许字面值输入
 				NewPin->PinFriendlyName = FText::FromString(MemberPath);
 				bPinTypeChanged = true;
 
@@ -1023,7 +1031,7 @@ void UK2Node_SetMassFragment::OnMemberReferenceChanged()
 
 FName UK2Node_SetMassFragment::InputPinName(const FString& MemberPath)
 {
-	// 将路径中的点号替换为下划线，避免引脚名称冲突
+	// Replace dots in the path with underscores to avoid pin name conflicts | 将路径中的点号替换为下划线，避免引脚名称冲突
 	FString SafeName = MemberPath.Replace(TEXT("."), TEXT("_"));
 	return FName(*SafeName);
 }
@@ -1037,17 +1045,28 @@ void UK2Node_SetMassFragment::PostEditChangeProperty(FPropertyChangedEvent& Prop
 	const FName PropertyName = (PropertyChangedEvent.Property != nullptr) ? PropertyChangedEvent.Property->GetFName() : NAME_None;
 	const FName MemberPropertyName = (PropertyChangedEvent.MemberProperty != nullptr) ? PropertyChangedEvent.MemberProperty->GetFName() : NAME_None;
 
-	// 检查是否是bSetMember发生了变化
+	// Optional WorldContext pin toggled | 可选 WorldContext 引脚开关变化
+	if (PropertyName == GET_MEMBER_NAME_CHECKED(UK2Node_SetMassFragment, bShowWorldContext))
+	{
+		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin | 外科手术式增删引脚 —— 复刻插件内已验证的 bDeferred 模式
+		MassAPIWorldContext::SyncPinOn(this, bShowWorldContext);
+		if (UEdGraph* Graph = GetGraph())
+		{
+			Graph->NotifyNodeChanged(this);
+		}
+	}
+
+	// Check whether bSetMember changed | 检查是否是bSetMember发生了变化
 	if (PropertyName == GET_MEMBER_NAME_CHECKED(UK2Node_SetMassFragment, bSetMember))
 	{
-		// 重建节点引脚
+		// Rebuild the node pins | 重建节点引脚
 		ReconstructNode();
 	}
-	// 检查是否是StructMemberReference或其子属性发生了变化
+	// Check whether StructMemberReference or one of its sub-properties changed | 检查是否是StructMemberReference或其子属性发生了变化
 	else if (PropertyName == GET_MEMBER_NAME_CHECKED(UK2Node_SetMassFragment, StructMemberReference) ||
 		MemberPropertyName == GET_MEMBER_NAME_CHECKED(UK2Node_SetMassFragment, StructMemberReference))
 	{
-		// 立即更新引脚
+		// Update the pins immediately | 立即更新引脚
 		OnMemberReferenceChanged();
 	}
 }
@@ -1071,7 +1090,7 @@ HNCH_StartExpandNode(UK2Node_SetMassFragment)
 
 virtual void Compile() override
 {
-	// 在编译前再次更新DataSourceType，确保类型正确
+	// Update DataSourceType again before compiling to ensure the type is correct | 在编译前再次更新DataSourceType，确保类型正确
 	OwnerNode->UpdateDataSourceType();
 
 	if (OwnerNode->CachedDataSourceType == EMassFragmentSourceDataType::None)
@@ -1080,7 +1099,7 @@ virtual void Compile() override
 		return;
 	}
 
-	// 检查FragmentType是否为None
+	// Check whether FragmentType is None | 检查FragmentType是否为None
 	UScriptStruct* FragmentStruct = OwnerNode->GetFragmentStruct();
 	if (!FragmentStruct)
 	{
@@ -1213,12 +1232,14 @@ virtual void Compile() override
 			if (bIsEntityMode)
 			{
 				GetterFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, GetFragment_Entity_Unified);
+				MASSAPI_LINK_WC(GetterFunctionNode);
 				GetterFunctionDataSourcePinName = TEXT("EntityHandle");
 				SetterFunctionDataSourcePinName = TEXT("EntityHandle");
 			}
 			else
 			{
 				GetterFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, GetFragment_Template_Unified);
+				MASSAPI_LINK_WC(GetterFunctionNode);
 				GetterFunctionDataSourcePinName = TEXT("TemplateData");
 				SetterFunctionDataSourcePinName = TEXT("TemplateData");
 			}
@@ -1272,6 +1293,7 @@ virtual void Compile() override
 			if (bIsEntityMode)
 			{
 				SetterFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, SetFragment_Entity_Unified);
+				MASSAPI_LINK_WC(SetterFunctionNode);
 				Link(ProxyPin(TEXT("bDeferred")), FunctionInputPin(SetterFunctionNode, TEXT("bDeferred")));
 				if (UEdGraphPin* DelegatePin = ProxyPin(UK2Node_SetMassFragment::OnFinishedPinName()))
 				{
@@ -1281,6 +1303,7 @@ virtual void Compile() override
 			else
 			{
 				SetterFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, SetFragment_Template_Unified);
+				MASSAPI_LINK_WC(SetterFunctionNode);
 			}
 
 			// Connect array element knot to SetFragment
@@ -1336,6 +1359,7 @@ virtual void Compile() override
 			if (bIsEntityMode)
 			{
 				SetterFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, SetFragment_Entity_Unified);
+				MASSAPI_LINK_WC(SetterFunctionNode);
 				Link(ArrayItemPin, FunctionInputPin(SetterFunctionNode, TEXT("EntityHandle")));
 				Link(ProxyPin(TEXT("bDeferred")), FunctionInputPin(SetterFunctionNode, TEXT("bDeferred")));
 				if (UEdGraphPin* DelegatePin = ProxyPin(UK2Node_SetMassFragment::OnFinishedPinName()))
@@ -1368,6 +1392,7 @@ virtual void Compile() override
 
 				// Call SetFragment_Template_Unified with the temp var (by ref, so it gets modified)
 				SetterFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, SetFragment_Template_Unified);
+				MASSAPI_LINK_WC(SetterFunctionNode);
 				Link(TempTemplatePin, FunctionInputPin(SetterFunctionNode, TEXT("TemplateData")));
 				Link(ProxyPin(UK2Node_SetMassFragment::FragmentTypePinName()), FunctionInputPin(SetterFunctionNode, TEXT("FragmentType")));
 				Link(ProxyPin(UK2Node_SetMassFragment::FragmentInPinName()), FunctionInputPin(SetterFunctionNode, TEXT("InFragment")));
@@ -1415,27 +1440,27 @@ virtual void Compile() override
 		ArrayLengthNode->PostReconstructNode();
 		ArrayGetNode->PostReconstructNode();
 	}
-	// 根据bSetMember决定编译方式 (SINGLE-ENTITY PATH)
+	// Let bSetMember decide how to compile (SINGLE-ENTITY PATH) | 根据bSetMember决定编译方式 (SINGLE-ENTITY PATH)
 	else if (OwnerNode->bSetMember)
 	{
-		// 设置成员模式：GetFragment → LocalWildcard → SetStructRecursiveMemberField → SetFragment
+		// Set-member mode: GetFragment → LocalWildcard → SetStructRecursiveMemberField → SetFragment | 设置成员模式：GetFragment → LocalWildcard → SetStructRecursiveMemberField → SetFragment
 
-		// 验证MemberPaths是否有效
+		// Validate that MemberPaths are valid | 验证MemberPaths是否有效
 		if (!OwnerNode->StructMemberReference.IsValid())
 		{
 			CompilerContext.MessageLog.Error(TEXT("No members selected. Please select members in the Details panel. @@"), OwnerNode);
 			return;
 		}
 
-		// 创建Knot节点用于分发DataSource和FragmentType到多个目标
+		// Create Knot nodes to distribute DataSource and FragmentType to multiple targets | 创建Knot节点用于分发DataSource和FragmentType到多个目标
 		UK2Node_Knot* DataSourceKnot = SpawnKnotNode();
 		UK2Node_Knot* FragmentTypeKnot = SpawnKnotNode();
 
-		// 将原始引脚连接到Knot节点
+		// Connect the original pins to the Knot nodes | 将原始引脚连接到Knot节点
 		Link(ProxyPin(UK2Node_SetMassFragment::DataSourcePinName()), DataSourceKnot->GetInputPin());
 		Link(ProxyPin(UK2Node_SetMassFragment::FragmentTypePinName()), FragmentTypeKnot->GetInputPin());
 
-		// 1. 创建GetFragment函数调用节点
+		// 1. Create the GetFragment function call node | 1. 创建GetFragment函数调用节点
 		UK2Node_CallFunction* GetterFunctionNode;
 		FString GetterFunctionDataSourcePinName;
 		FString SetterFunctionDataSourcePinName;
@@ -1444,11 +1469,13 @@ virtual void Compile() override
 		{
 		case EMassFragmentSourceDataType::EntityHandle:
 			GetterFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, GetFragment_Entity_Unified);
+			MASSAPI_LINK_WC(GetterFunctionNode);
 			GetterFunctionDataSourcePinName = TEXT("EntityHandle");
 			SetterFunctionDataSourcePinName = TEXT("EntityHandle");
 			break;
 		case EMassFragmentSourceDataType::EntityTemplateData:
 			GetterFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, GetFragment_Template_Unified);
+			MASSAPI_LINK_WC(GetterFunctionNode);
 			GetterFunctionDataSourcePinName = TEXT("TemplateData");
 			SetterFunctionDataSourcePinName = TEXT("TemplateData");
 			break;
@@ -1456,46 +1483,46 @@ virtual void Compile() override
 			return;
 		}
 
-		// 从Knot节点输出连接到GetFragment（先连接FragmentType让OutFragment确定类型）
+		// Connect the Knot outputs to GetFragment (connect FragmentType first so OutFragment resolves its type) | 从Knot节点输出连接到GetFragment（先连接FragmentType让OutFragment确定类型）
 		Link(DataSourceKnot->GetOutputPin(), FunctionInputPin(GetterFunctionNode, GetterFunctionDataSourcePinName));
 		Link(FragmentTypeKnot->GetOutputPin(), FunctionInputPin(GetterFunctionNode, TEXT("FragmentType")));
 
-		// 获取GetFragment的OutFragment引脚并手动设置类型
+		// Get the OutFragment pin of GetFragment and set its type manually | 获取GetFragment的OutFragment引脚并手动设置类型
 		UEdGraphPin* OutFragmentPin = NodePin(GetterFunctionNode, TEXT("OutFragment"));
-		// 手动设置OutFragment的类型为FragmentStruct
+		// Manually set the OutFragment type to FragmentStruct | 手动设置OutFragment的类型为FragmentStruct
 		OutFragmentPin->PinType.PinCategory = UEdGraphSchema_K2::PC_Struct;
 		OutFragmentPin->PinType.PinSubCategoryObject = FragmentStruct;
 
-		// 2. 创建临时变量（LocalWildcard），手动设置类型为FragmentStruct
+		// 2. Create a temporary variable (LocalWildcard), manually typed as FragmentStruct | 2. 创建临时变量（LocalWildcard），手动设置类型为FragmentStruct
 		UK2Node_TemporaryVariable* TempVar = SpawnTempVarNode(
 			UEdGraphSchema_K2::PC_Struct,
 			NAME_None,
 			FragmentStruct
 		);
 
-		// 3. 创建Assignment节点，将GetFragment的返回值赋值到临时变量
+		// 3. Create an Assignment node that stores the GetFragment return value into the temp variable | 3. 创建Assignment节点，将GetFragment的返回值赋值到临时变量
 		UK2Node_AssignmentStatement* AssignNode = SpawnAssignNode(TempValuePin(TempVar));
 
-		// 连接执行流: Exec → Assignment
+		// Connect execution flow: Exec → Assignment | 连接执行流: Exec → Assignment
 		Link(ProxyExecPin(), ExecPin(AssignNode));
 
-		// 连接: GetFragment.OutFragment → Assignment.Value
+		// Connect: GetFragment.OutFragment → Assignment.Value | 连接: GetFragment.OutFragment → Assignment.Value
 		Link(OutFragmentPin, AssignValuePin(AssignNode));
 
-		// 4. 创建SetStructRecursiveMemberField节点
+		// 4. Create the SetStructRecursiveMemberField node | 4. 创建SetStructRecursiveMemberField节点
 		UK2Node_SetStructRecursiveMember* MemberNode = SpawnNode<UK2Node_SetStructRecursiveMember>();
 		MemberNode->StructMemberReference.StructType = FragmentStruct;
 		MemberNode->StructMemberReference.MemberPaths = OwnerNode->StructMemberReference.MemberPaths;
 		MemberNode->AllocateDefaultPins();
-		MemberNode->OnMemberReferenceChanged();  // 创建输入引脚
+		MemberNode->OnMemberReferenceChanged();  // Creates input pins | 创建输入引脚
 
-		// 连接执行流: Assignment → MemberNode
+		// Connect execution flow: Assignment → MemberNode | 连接执行流: Assignment → MemberNode
 		Link(ThenPin(AssignNode), ExecPin(MemberNode));
 
-		// 连接: TempVar → MemberNode.Struct（操作临时变量）
+		// Connect: TempVar → MemberNode.Struct (operates on the temp variable) | 连接: TempVar → MemberNode.Struct（操作临时变量）
 		Link(TempValuePin(TempVar), NodePin(MemberNode, TEXT("Struct")));
 
-		// 移动原始节点的成员输入引脚连接到MemberNode
+		// Move the original node's member input pin links onto MemberNode | 移动原始节点的成员输入引脚连接到MemberNode
 		for (const FString& MemberPath : OwnerNode->StructMemberReference.MemberPaths)
 		{
 			FName PinName = UK2Node_SetMassFragment::InputPinName(MemberPath);
@@ -1506,12 +1533,12 @@ virtual void Compile() override
 			{
 				if (OriginalInputPin->LinkedTo.Num() > 0)
 				{
-					// 有连接，传递连接
+					// Linked: forward the connection | 有连接，传递连接
 					Link(OriginalInputPin, MemberInputPin);
 				}
 				else if (!OriginalInputPin->DefaultValue.IsEmpty())
 				{
-					// 处理字面值：直接复制 DefaultValue
+					// Handle literals: copy DefaultValue directly | 处理字面值：直接复制 DefaultValue
 					MemberInputPin->DefaultValue = OriginalInputPin->DefaultValue;
 					MemberInputPin->bDefaultValueIsIgnored = false;
 					MemberInputPin->bDefaultValueIsReadOnly = OriginalInputPin->bDefaultValueIsReadOnly;
@@ -1526,6 +1553,7 @@ virtual void Compile() override
 		{
 		case EMassFragmentSourceDataType::EntityHandle:
 			SetterFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, SetFragment_Entity_Unified);
+			MASSAPI_LINK_WC(SetterFunctionNode);
 			Link(ProxyPin(TEXT("bDeferred")), FunctionInputPin(SetterFunctionNode, TEXT("bDeferred")));
 			// Connect OnFinished Delegate
 			if (UEdGraphPin* DelegatePin = ProxyPin(UK2Node_SetMassFragment::OnFinishedPinName()))
@@ -1535,33 +1563,34 @@ virtual void Compile() override
 			break;
 		case EMassFragmentSourceDataType::EntityTemplateData:
 			SetterFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, SetFragment_Template_Unified);
+			MASSAPI_LINK_WC(SetterFunctionNode);
 			break;
 		default:
 			return;
 		}
 
-		// 连接执行流: MemberNode → SetterFunctionNode
+		// Connect execution flow: MemberNode → SetterFunctionNode | 连接执行流: MemberNode → SetterFunctionNode
 		Link(ThenPin(MemberNode), ExecPin(SetterFunctionNode));
 
-		// 从Knot节点输出连接到SetFragment
+		// Connect the Knot outputs to SetFragment | 从Knot节点输出连接到SetFragment
 		Link(DataSourceKnot->GetOutputPin(), FunctionInputPin(SetterFunctionNode, SetterFunctionDataSourcePinName));
 		Link(FragmentTypeKnot->GetOutputPin(), FunctionInputPin(SetterFunctionNode, TEXT("FragmentType")));
 
-		// 手动设置SetFragment的InFragment引脚类型
+		// Manually set the SetFragment InFragment pin type | 手动设置SetFragment的InFragment引脚类型
 		UEdGraphPin* InFragmentPin = FunctionInputPin(SetterFunctionNode, TEXT("InFragment"));
 		InFragmentPin->PinType.PinCategory = UEdGraphSchema_K2::PC_Struct;
 		InFragmentPin->PinType.PinSubCategoryObject = FragmentStruct;
 		InFragmentPin->PinType.bIsReference = true;
 
-		// 连接TempVar → SetFragment.InFragment（将修改后的临时变量写回）
+		// Connect TempVar → SetFragment.InFragment (writes the modified temp variable back) | 连接TempVar → SetFragment.InFragment（将修改后的临时变量写回）
 		Link(TempValuePin(TempVar), InFragmentPin);
 
-		// 连接最终的Then引脚
+		// Connect the final Then pin | 连接最终的Then引脚
 		Link(ThenPin(SetterFunctionNode), ProxyThenPin());
 	}
 	else
 	{
-		// 标准模式：直接设置整个Fragment
+		// Standard mode: set the whole Fragment directly | 标准模式：直接设置整个Fragment
 
 		UK2Node_CallFunction* SetterFunctionNode;
 		FString SetterFunctionDataSourcePinName;
@@ -1569,6 +1598,7 @@ virtual void Compile() override
 		{
 		case EMassFragmentSourceDataType::EntityHandle:
 			SetterFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, SetFragment_Entity_Unified);
+			MASSAPI_LINK_WC(SetterFunctionNode);
 			SetterFunctionDataSourcePinName = TEXT("EntityHandle");
 			Link(ProxyPin(TEXT("bDeferred")), FunctionInputPin(SetterFunctionNode, TEXT("bDeferred")));
 			// Connect OnFinished Delegate
@@ -1579,21 +1609,22 @@ virtual void Compile() override
 			break;
 		case EMassFragmentSourceDataType::EntityTemplateData:
 			SetterFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, SetFragment_Template_Unified);
+			MASSAPI_LINK_WC(SetterFunctionNode);
 			SetterFunctionDataSourcePinName = TEXT("TemplateData");
 			break;
 		default:
 			return;
 		}
 
-		// 连接执行流
+		// Connect the execution flow | 连接执行流
 		Link(ProxyExecPin(), ExecPin(SetterFunctionNode));
 		Link(ThenPin(SetterFunctionNode), ProxyThenPin());
 
-		// 连接参数引脚
+		// Connect the parameter pins | 连接参数引脚
 		Link(ProxyPin(UK2Node_SetMassFragment::DataSourcePinName()), FunctionInputPin(SetterFunctionNode, SetterFunctionDataSourcePinName));
 		Link(ProxyPin(UK2Node_SetMassFragment::FragmentTypePinName()), FunctionInputPin(SetterFunctionNode, TEXT("FragmentType")));
 
-		// 处理 FragmentIn 引脚：支持连接和字面值
+		// Handle the FragmentIn pin: supports links and literals | 处理 FragmentIn 引脚：支持连接和字面值
 		UEdGraphPin* FragmentInPin = ProxyPin(UK2Node_SetMassFragment::FragmentInPinName());
 		UEdGraphPin* TargetInFragmentPin = FunctionInputPin(SetterFunctionNode, TEXT("InFragment"));
 		if (FragmentInPin->LinkedTo.Num() > 0)
@@ -1602,7 +1633,7 @@ virtual void Compile() override
 		}
 		else if (!FragmentInPin->DefaultValue.IsEmpty())
 		{
-			// 处理字面值
+			// Handle literal values | 处理字面值
 			TargetInFragmentPin->DefaultValue = FragmentInPin->DefaultValue;
 			TargetInFragmentPin->bDefaultValueIsIgnored = false;
 			TargetInFragmentPin->bDefaultValueIsReadOnly = FragmentInPin->bDefaultValueIsReadOnly;

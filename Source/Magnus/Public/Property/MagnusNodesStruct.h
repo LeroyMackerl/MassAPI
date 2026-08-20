@@ -16,150 +16,150 @@
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 #if WITH_EDITOR
-// 属性过滤器函数签名
+// Property filter function signature | 属性过滤器函数签名
 using FPropertyFilterFunc = TFunction<bool(const FProperty*)>;
 
-// 属性过滤器注册表
+// Property filter registry | 属性过滤器注册表
 class MAGNUS_API FStructMemberPropertyFilterRegistry
 {
 public:
-	// 注册一个命名过滤器
+	// Register a named filter | 注册一个命名过滤器
 	static void RegisterFilter(FName FilterName, FPropertyFilterFunc FilterFunc);
 
-	// 获取已注册的过滤器（如果不存在返回nullptr）
+	// Get a registered filter (returns nullptr if absent) | 获取已注册的过滤器（如果不存在返回nullptr）
 	static FPropertyFilterFunc* GetFilter(FName FilterName);
 
-	// 取消注册过滤器
+	// Unregister a filter | 取消注册过滤器
 	static void UnregisterFilter(FName FilterName);
 
-	// 清空所有过滤器
+	// Clear all filters | 清空所有过滤器
 	static void ClearAllFilters();
 
 private:
-	// 获取过滤器注册表单例
+	// Get the filter registry singleton | 获取过滤器注册表单例
 	static TMap<FName, FPropertyFilterFunc>& GetFilterMap();
 };
 #endif
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
-//结构体成员树节点
+// Struct member tree node | 结构体成员树节点
 USTRUCT(BlueprintType)
 struct MAGNUS_API FStructMemberTreeNode
 {
 	GENERATED_BODY()
 
-	// 成员名称
+	// Member name | 成员名称
 	UPROPERTY(BlueprintReadOnly, Category = "MassAPI|StructMember")
 	FString MemberName;
 
-	// 成员显示名称（用于 UI 显示）
+	// Member display name (for UI display) | 成员显示名称（用于 UI 显示）
 	UPROPERTY(BlueprintReadOnly, Category = "MassAPI|StructMember")
 	FText DisplayName;
 
-	// 属性路径（从根结构体到当前成员的完整路径）
-	// 例如：["TransformData", "Location", "X"]
+	// Property path (full path from the root struct to this member) | 属性路径（从根结构体到当前成员的完整路径）
+	// For example: ["TransformData", "Location", "X"] | 例如：["TransformData", "Location", "X"]
 	UPROPERTY(BlueprintReadOnly, Category = "MassAPI|StructMember")
 	TArray<FString> PropertyPath;
 
-	// 属性偏移路径（每一层的偏移量）
+	// Property offset path (offset at each level) | 属性偏移路径（每一层的偏移量）
 	UPROPERTY(BlueprintReadOnly, Category = "MassAPI|StructMember")
 	TArray<int32> PropertyOffsets;
 
-	// 嵌套深度（0 为根级成员）
+	// Nesting depth (0 = root-level member) | 嵌套深度（0 为根级成员）
 	UPROPERTY(BlueprintReadOnly, Category = "MassAPI|StructMember")
 	int32 Depth = 0;
 
-	// 默认构造函数
+	// Default constructor | 默认构造函数
 	FStructMemberTreeNode() = default;
 
-	// 获取完整的属性路径字符串（用点号分隔）
-	// 例如："TransformData.Location.X"
+	// Get the full property path string (dot-separated) | 获取完整的属性路径字符串（用点号分隔）
+	// For example: "TransformData.Location.X" | 例如："TransformData.Location.X"
 	FString GetPropertyPathString() const
 	{
 		return FString::Join(PropertyPath, TEXT("."));
 	}
 
-	// 获取属性类型的显示文本（需要在运行时通过反射获取）
+	// Get the property type display text (requires runtime reflection) | 获取属性类型的显示文本（需要在运行时通过反射获取）
 	FText GetPropertyTypeText() const;
 
-	// 检查是否是结构体类型（有子成员）
+	// Check whether this is a struct type (has child members) | 检查是否是结构体类型（有子成员）
 	bool IsStructType() const;
 
 	//================ Utility.Functions																		========
 
-	// 从结构体实例中获取此成员的数据指针
-	// @param StructData - 结构体实例的指针
-	// @return 成员数据的指针，如果路径无效则返回 nullptr
+	// Get this member's data pointer from a struct instance | 从结构体实例中获取此成员的数据指针
+	// @param StructData - pointer to the struct instance | @param StructData - 结构体实例的指针
+	// @return pointer to the member data, nullptr if the path is invalid | @return 成员数据的指针，如果路径无效则返回 nullptr
 	void* GetMemberDataPtr(void* StructData) const;
 
-	// 从结构体实例中获取此成员的数据指针（const 版本）
+	// Get this member's data pointer from a struct instance (const version) | 从结构体实例中获取此成员的数据指针（const 版本）
 	const void* GetMemberDataPtr(const void* StructData) const;
 
-	// 获取此成员的值（以字符串形式）
-	// @param StructData - 结构体实例的指针
-	// @return 成员值的字符串表示
+	// Get this member's value (as a string) | 获取此成员的值（以字符串形式）
+	// @param StructData - pointer to the struct instance | @param StructData - 结构体实例的指针
+	// @return string representation of the member value | @return 成员值的字符串表示
 	FString GetMemberValueAsString(const void* StructData) const;
 
-	// 根据此成员的类型信息创建对应的 SGraphPin 类名
-	// @return GraphPin 的类名（例如 "SGraphPinVector", "SGraphPinFloat" 等）
+	// Create the SGraphPin class name matching this member's type info | 根据此成员的类型信息创建对应的 SGraphPin 类名
+	// @return the GraphPin class name (e.g. "SGraphPinVector", "SGraphPinFloat") | @return GraphPin 的类名（例如 "SGraphPinVector", "SGraphPinFloat" 等）
 	FString GetGraphPinClassName() const;
 
-	// 以下字段仅在编辑器中使用，不序列化
-	// 属性指针（运行时无效）
+	// The following fields are editor-only and not serialized | 以下字段仅在编辑器中使用，不序列化
+	// Property pointer (invalid at runtime) | 属性指针（运行时无效）
 	FProperty* Property = nullptr;
 
-	// 所属的结构体类型（对于嵌套结构体成员）
-	// 使用弱指针避免垃圾回收问题
+	// Owning struct type (for nested struct members) | 所属的结构体类型（对于嵌套结构体成员）
+	// Weak pointer to avoid garbage collection issues | 使用弱指针避免垃圾回收问题
 	TWeakObjectPtr<const UScriptStruct> OwnerStruct = nullptr;
 
-	// 子节点（如果成员是结构体，则包含其成员）
+	// Child nodes (if the member is a struct, contains its members) | 子节点（如果成员是结构体，则包含其成员）
 	TArray<TSharedPtr<FStructMemberTreeNode>> Children;
 
-	// 父节点
+	// Parent node | 父节点
 	TWeakPtr<FStructMemberTreeNode> Parent;
 };
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
-// 结构体成员引用
+// Struct member reference | 结构体成员引用
 USTRUCT(BlueprintType)
 struct MAGNUS_API FStructMemberReference
 {
 	GENERATED_BODY()
 
-	/** 目标结构体类型 */
+	/** Target struct type | 目标结构体类型 */
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "MassAPI|StructMember")
 	TObjectPtr<UScriptStruct> StructType = nullptr;
 
-	/** 成员路径（例如: "Transform"） */
+	/** Member path (e.g. "Transform") | 成员路径（例如: "Transform"） */
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "MassAPI|StructMember")
 	FString MemberPath;
 
-	// 默认构造函数
+	// Default constructor | 默认构造函数
 	FStructMemberReference() = default;
 
-	// 构造函数
+	// Parameterized constructor | 构造函数
 	FStructMemberReference(UScriptStruct* InStructType, const FString& InMemberPath)
 		: StructType(InStructType)
 		, MemberPath(InMemberPath)
 	{
 	}
 
-	/** 检查引用是否有效 */
+	/** Check whether the reference is valid | 检查引用是否有效 */
 	bool IsValid() const
 	{
 		return StructType != nullptr && !MemberPath.IsEmpty();
 	}
 
-	/** 清空引用 */
+	/** Clear the reference | 清空引用 */
 	void Reset()
 	{
 		StructType = nullptr;
 		MemberPath.Empty();
 	}
 
-	/** 获取完整的路径描述 */
+	/** Get the full path description | 获取完整的路径描述 */
 	FString GetFullDescription() const
 	{
 		if (!IsValid())
@@ -169,7 +169,7 @@ struct MAGNUS_API FStructMemberReference
 		return FString::Printf(TEXT("%s::%s"), *StructType->GetName(), *MemberPath);
 	}
 
-	// 比较运算符
+	// Comparison operators | 比较运算符
 	bool operator==(const FStructMemberReference& Other) const
 	{
 		return StructType == Other.StructType && MemberPath == Other.MemberPath;
@@ -187,49 +187,49 @@ BEGIN_MCPH_DEFINE(FStructMemberReference)
 	MCPH_HEADER_CUSTOM
 	MCPH_CHILDREN_CUSTOM
 
-	// 属性句柄
+	// Property handles | 属性句柄
 	TSharedPtr<IPropertyHandle> MainPropertyHandle;
 	TSharedPtr<IPropertyHandle> StructTypeHandle;
 	TSharedPtr<IPropertyHandle> MemberPathHandle;
 
-	// 当前选中的结构体类型
+	// Currently selected struct type | 当前选中的结构体类型
 	TWeakObjectPtr<const UScriptStruct> CurrentStructType = nullptr;
 
-	// 当前使用的过滤器函数
+	// Filter function currently in use | 当前使用的过滤器函数
 	FPropertyFilterFunc CurrentFilterFunc = nullptr;
 
-	// 回调函数
+	// Callbacks | 回调函数
 	void OnStructTypeChanged();
 
-	// 获取当前显示的文本
+	// Get the currently displayed text | 获取当前显示的文本
 	FText GetCurrentValueText() const;
 
-	// 构建第一层成员列表
+	// Build the first-level member list | 构建第一层成员列表
 	void BuildFirstLevelMemberRows(IDetailChildrenBuilder& ChildBuilder);
 
-	// 检查路径是否被选中
+	// Check whether a path is selected | 检查路径是否被选中
 	bool IsPathSelected(const FString& Path) const;
 
-	// 设置选中的路径（单选）
+	// Set the selected path (single selection) | 设置选中的路径（单选）
 	void SetSelectedPath(const FString& Path);
 
-	// ====== 过滤相关 ======
+	// ====== Filtering | 过滤相关 ======
 
-	// 从 Meta 加载过滤器
+	// Load the filter from Meta | 从 Meta 加载过滤器
 	void LoadFilterFromMeta();
 
-	// 检查属性是否应该显示（根据过滤器）
+	// Check whether a property should be shown (per the filter) | 检查属性是否应该显示（根据过滤器）
 	bool ShouldShowProperty(const FProperty* Property) const;
 
-	// ====== 内置过滤器 ======
+	// ====== Built-in filters | 内置过滤器 ======
 
-	// 判断是否是容器类型
+	// Check whether it is a container type | 判断是否是容器类型
 	static bool IsContainerProperty(const FProperty* Property);
 
-	// 判断是否是单一类型
+	// Check whether it is a single (non-container) type | 判断是否是单一类型
 	static bool IsSingleProperty(const FProperty* Property);
 
-	// 判断是否是数值类型
+	// Check whether it is a numeric type | 判断是否是数值类型
 	static bool IsNumericProperty(const FProperty* Property);
 
 END_MCPH_DEFINE
@@ -237,44 +237,44 @@ END_MCPH_DEFINE
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
-// 递归结构体成员引用
+// Recursive struct member reference | 递归结构体成员引用
 USTRUCT(BlueprintType)
 struct MAGNUS_API FStructRecursiveMemberReference
 {
 	GENERATED_BODY()
 
-	/** 目标结构体类型 */
+	/** Target struct type | 目标结构体类型 */
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "MassAPI|StructMember")
 	TObjectPtr<UScriptStruct> StructType = nullptr;
 
-	/** 成员路径列表（支持多选，例如: ["Transform.Location.X", "Transform.Rotation.Y"]） */
+	/** Member path list (multi-select, e.g. ["Transform.Location.X", "Transform.Rotation.Y"]) | 成员路径列表（支持多选，例如: ["Transform.Location.X", "Transform.Rotation.Y"]） */
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "MassAPI|StructMember")
 	TArray<FString> MemberPaths;
 
-	// 默认构造函数
+	// Default constructor | 默认构造函数
 	FStructRecursiveMemberReference() = default;
 
-	// 构造函数
+	// Parameterized constructor | 构造函数
 	FStructRecursiveMemberReference(UScriptStruct* InStructType, const TArray<FString>& InMemberPaths)
 		: StructType(InStructType)
 		, MemberPaths(InMemberPaths)
 	{
 	}
 
-	/** 检查引用是否有效 */
+	/** Check whether the reference is valid | 检查引用是否有效 */
 	bool IsValid() const
 	{
 		return StructType != nullptr && MemberPaths.Num() > 0;
 	}
 
-	/** 清空引用 */
+	/** Clear the reference | 清空引用 */
 	void Reset()
 	{
 		StructType = nullptr;
 		MemberPaths.Empty();
 	}
 
-	/** 获取完整的路径描述 */
+	/** Get the full path description | 获取完整的路径描述 */
 	FString GetFullDescription() const
 	{
 		if (!StructType || MemberPaths.Num() == 0)
@@ -290,7 +290,7 @@ struct MAGNUS_API FStructRecursiveMemberReference
 		return FString::Printf(TEXT("%s::[%d members]"), *StructType->GetName(), MemberPaths.Num());
 	}
 
-	// 比较运算符
+	// Comparison operators | 比较运算符
 	bool operator==(const FStructRecursiveMemberReference& Other) const
 	{
 		if (StructType != Other.StructType || MemberPaths.Num() != Other.MemberPaths.Num())
@@ -316,49 +316,49 @@ BEGIN_MCPH_DEFINE(FStructRecursiveMemberReference)
 	MCPH_HEADER_CUSTOM
 	MCPH_CHILDREN_CUSTOM
 
-	// 属性句柄
+	// Property handles | 属性句柄
 	TSharedPtr<IPropertyHandle> StructTypeHandle;
 	TSharedPtr<IPropertyHandle> MemberPathsHandle;
 
-	// 当前选中的结构体类型
-	// 使用弱指针避免垃圾回收问题
+	// Currently selected struct type | 当前选中的结构体类型
+	// Weak pointer to avoid garbage collection issues | 使用弱指针避免垃圾回收问题
 	TWeakObjectPtr<const UScriptStruct> CurrentStructType = nullptr;
 
-	// 回调函数
+	// Callbacks | 回调函数
 	void OnStructTypeChanged();
 
-	// 获取当前显示的文本
+	// Get the currently displayed text | 获取当前显示的文本
 	FText GetCurrentValueText() const;
 
-	// 清空选择
+	// Clear the selection | 清空选择
 	FReply OnClearClicked();
 
-	// 递归构建成员行（在ChildBuilder中）
+	// Recursively build member rows (in ChildBuilder) | 递归构建成员行（在ChildBuilder中）
 	void BuildRecursiveMemberRows(
 		IDetailChildrenBuilder& ChildBuilder,
 		const UScriptStruct* StructType,
 		const TArray<FString>& ParentPath);
 
-	// 递归构建成员行（在Group中）
+	// Recursively build member rows (in Group) | 递归构建成员行（在Group中）
 	void BuildRecursiveMemberRowsForGroup(
 		IDetailGroup& Group,
 		const UScriptStruct* StructType,
 		const TArray<FString>& ParentPath);
 
-	// 辅助函数：检查路径是否被选中
+	// Helper: check whether a path is selected | 辅助函数：检查路径是否被选中
 	bool IsPathSelected(const FString& Path) const;
 
-	// 辅助函数：检查路径A是否是路径B的父节点
-	// 例如：IsParentOf("Transform.Location", "Transform.Location.X") 返回 true
+	// Helper: check whether path A is a parent of path B | 辅助函数：检查路径A是否是路径B的父节点
+	// For example: IsParentOf("Transform.Location", "Transform.Location.X") returns true | 例如：IsParentOf("Transform.Location", "Transform.Location.X") 返回 true
 	bool IsParentOf(const FString& ParentPath, const FString& ChildPath) const;
 
-	// 辅助函数：检查路径A是否是路径B的子节点
+	// Helper: check whether path A is a child of path B | 辅助函数：检查路径A是否是路径B的子节点
 	bool IsChildOf(const FString& ChildPath, const FString& ParentPath) const;
 
-	// 辅助函数：切换路径的选中状态（处理层级互斥）
+	// Helper: toggle a path's selection state (handles hierarchy exclusivity) | 辅助函数：切换路径的选中状态（处理层级互斥）
 	void TogglePathSelection(const FString& Path);
 
-	// 辅助函数：移除所有与指定路径有父子关系的路径
+	// Helper: remove all paths with a parent/child relation to the given path | 辅助函数：移除所有与指定路径有父子关系的路径
 	void RemoveConflictingPaths(const FString& Path, TArray<FString>& Paths) const;
 
 END_MCPH_DEFINE
@@ -366,10 +366,10 @@ END_MCPH_DEFINE
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
-// 递归结构体成员操作辅助函数
+// Recursive struct member operation helpers | 递归结构体成员操作辅助函数
 namespace StructMemberHelper
 {
-	// 在结构体中查找指定名称的属性
+	// Find a property by name in a struct | 在结构体中查找指定名称的属性
 	static FProperty* FindPropertyInStruct(const UStruct* InStruct, const FName InName)
 	{
 		if (!InStruct || InName.IsNone())
@@ -380,7 +380,7 @@ namespace StructMemberHelper
 		return FindFProperty<FProperty>(InStruct, InName);
 	}
 
-	// 根据单级成员名称查找属性（仅第一级，如 "Translation"，不支持嵌套路径）
+	// Find a property by single-level member name (first level only, e.g. "Translation"; no nested paths) | 根据单级成员名称查找属性（仅第一级，如 "Translation"，不支持嵌套路径）
 	static FProperty* FindPropertyBySinglePath(const UScriptStruct* InStruct, const FString& MemberPath)
 	{
 		if (!InStruct || MemberPath.IsEmpty())
@@ -388,17 +388,17 @@ namespace StructMemberHelper
 			return nullptr;
 		}
 
-		// 只支持第一级成员，不支持嵌套路径（如 "Translation.X"）
+		// Only first-level members are supported, not nested paths (e.g. "Translation.X") | 只支持第一级成员，不支持嵌套路径（如 "Translation.X"）
 		if (MemberPath.Contains(TEXT(".")))
 		{
 			return nullptr;
 		}
 
-		// 直接查找第一级属性
+		// Look up the first-level property directly | 直接查找第一级属性
 		return FindFProperty<FProperty>(InStruct, FName(*MemberPath));
 	}
 
-	// 根据递归成员路径查找属性（支持嵌套，如 "Translation.X"）
+	// Find a property by recursive member path (nested, e.g. "Translation.X") | 根据递归成员路径查找属性（支持嵌套，如 "Translation.X"）
 	static FProperty* FindPropertyByRecursivePath(const UScriptStruct* InStruct, const FString& MemberPath)
 	{
 		if (!InStruct || MemberPath.IsEmpty())
@@ -406,7 +406,7 @@ namespace StructMemberHelper
 			return nullptr;
 		}
 
-		// 分割路径
+		// Split the path | 分割路径
 		TArray<FString> PathParts;
 		MemberPath.ParseIntoArray(PathParts, TEXT("."), true);
 
@@ -415,7 +415,7 @@ namespace StructMemberHelper
 			return nullptr;
 		}
 
-		// 遍历路径，逐级查找
+		// Walk the path, resolving level by level | 遍历路径，逐级查找
 		const UStruct* CurrentStruct = InStruct;
 		FProperty* CurrentProperty = nullptr;
 
@@ -429,7 +429,7 @@ namespace StructMemberHelper
 				return nullptr;
 			}
 
-			// 如果不是最后一级，检查是否是结构体属性
+			// If not the last level, check that it is a struct property | 如果不是最后一级，检查是否是结构体属性
 			if (i < PathParts.Num() - 1)
 			{
 				FStructProperty* StructProperty = CastField<FStructProperty>(CurrentProperty);
@@ -445,7 +445,7 @@ namespace StructMemberHelper
 	}
 
 #if WITH_EDITOR
-	// 检查是否可以为属性创建引脚
+	// Check whether a pin can be created for a property | 检查是否可以为属性创建引脚
 	static bool CanCreatePinForProperty(const FProperty* Property)
 	{
 		if (!Property)
@@ -459,8 +459,8 @@ namespace StructMemberHelper
 	}
 #endif
 
-	// 计算成员路径的偏移索引序列（用于排序）
-	// 例如：Transform.Location.X -> [0, 1, 0]（假设Transform是第0个，Location是Transform中第1个，X是Location中第0个）
+	// Compute the offset index sequence of a member path (for sorting) | 计算成员路径的偏移索引序列（用于排序）
+	// For example: Transform.Location.X -> [0, 1, 0] (assuming Transform is #0, Location is #1 inside Transform, X is #0 inside Location) | 例如：Transform.Location.X -> [0, 1, 0]（假设Transform是第0个，Location是Transform中第1个，X是Location中第0个）
 	static TArray<int32> GetMemberOffsetIndices(const UScriptStruct* InStruct, const FString& MemberPath)
 	{
 		TArray<int32> OffsetIndices;
@@ -470,7 +470,7 @@ namespace StructMemberHelper
 			return OffsetIndices;
 		}
 
-		// 分割路径
+		// Split the path | 分割路径
 		TArray<FString> PathParts;
 		MemberPath.ParseIntoArray(PathParts, TEXT("."), true);
 
@@ -479,14 +479,14 @@ namespace StructMemberHelper
 			return OffsetIndices;
 		}
 
-		// 遍历路径，逐级查找索引
+		// Walk the path, resolving the index level by level | 遍历路径，逐级查找索引
 		const UStruct* CurrentStruct = InStruct;
 
 		for (int32 i = 0; i < PathParts.Num(); ++i)
 		{
 			const FString& PartName = PathParts[i];
 
-			// 在当前结构体中查找该成员的索引
+			// Find the member's index in the current struct | 在当前结构体中查找该成员的索引
 			int32 MemberIndex = 0;
 			bool bFound = false;
 
@@ -498,7 +498,7 @@ namespace StructMemberHelper
 					OffsetIndices.Add(MemberIndex);
 					bFound = true;
 
-					// 如果不是最后一级，检查是否是结构体属性
+					// If not the last level, check that it is a struct property | 如果不是最后一级，检查是否是结构体属性
 					if (i < PathParts.Num() - 1)
 					{
 						FStructProperty* StructProperty = CastField<FStructProperty>(Property);
@@ -508,7 +508,7 @@ namespace StructMemberHelper
 						}
 						else
 						{
-							// 路径无效
+							// Invalid path | 路径无效
 							return TArray<int32>();
 						}
 					}
@@ -519,7 +519,7 @@ namespace StructMemberHelper
 
 			if (!bFound)
 			{
-				// 成员未找到
+				// Member not found | 成员未找到
 				return TArray<int32>();
 			}
 		}
@@ -527,8 +527,8 @@ namespace StructMemberHelper
 		return OffsetIndices;
 	}
 
-	// 比较两个偏移索引序列（深度优先）
-	// 返回 true 表示 A 应该排在 B 前面
+	// Compare two offset index sequences (depth-first) | 比较两个偏移索引序列（深度优先）
+	// Returning true means A should sort before B | 返回 true 表示 A 应该排在 B 前面
 	static bool CompareOffsetIndices(const TArray<int32>& A, const TArray<int32>& B)
 	{
 		int32 MinLen = FMath::Min(A.Num(), B.Num());
@@ -543,10 +543,10 @@ namespace StructMemberHelper
 			{
 				return false;
 			}
-			// 相等则继续比较下一级
+			// Equal: keep comparing the next level | 相等则继续比较下一级
 		}
 
-		// 如果前面都相等，短的排在前面
+		// If all preceding levels are equal, the shorter one sorts first | 如果前面都相等，短的排在前面
 		return A.Num() < B.Num();
 	}
 }

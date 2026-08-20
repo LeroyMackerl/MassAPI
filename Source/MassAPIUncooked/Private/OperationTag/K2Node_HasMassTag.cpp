@@ -14,6 +14,8 @@
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "KismetCompiler.h"
 #include "NodeCompiler/Magnus_HyperNodeCompilerHandler.h"
+
+#include "MassAPIWorldContextPin.h"
 #include "K2Node_CallFunction.h"
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
@@ -82,6 +84,12 @@ void UK2Node_HasMassTag::AllocateDefaultPins()
 	TagTypePin->PinType.PinSubCategory = UEdGraphSchema_K2::PSC_Self;
 
 	CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Boolean, ReturnValuePinName());
+
+	// Optional WorldContext pass-through pin | 可选 WorldContext 透传引脚
+	if (bShowWorldContext)
+	{
+		MassAPIWorldContext::CreateOn(this);
+	}
 
 	Super::AllocateDefaultPins();
 	UpdateDataSourceType();
@@ -282,7 +290,18 @@ UScriptStruct* UK2Node_HasMassTag::GetTagStructFromOldPins(const TArray<UEdGraph
 
 void UK2Node_HasMassTag::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
 {
+	if (PropertyChangedEvent.Property && PropertyChangedEvent.Property->GetFName() == GET_MEMBER_NAME_CHECKED(UK2Node_HasMassTag, bShowWorldContext))
+	{
+		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin | 外科手术式增删引脚 —— 复刻插件内已验证的 bDeferred 模式
+		MassAPIWorldContext::SyncPinOn(this, bShowWorldContext);
+		if (UEdGraph* Graph = GetGraph())
+		{
+			Graph->NotifyNodeChanged(this);
+		}
+	}
+
 	Super::PostEditChangeProperty(PropertyChangedEvent);
+
 }
 
 void UK2Node_HasMassTag::GetMenuActions(FBlueprintActionDatabaseRegistrar& ActionRegistrar) const
@@ -322,10 +341,12 @@ virtual void Compile() override
 	{
 		case EMassFragmentSourceDataType::EntityHandle:
 			HasFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, HasTag_Entity);
+			MASSAPI_LINK_WC(HasFunctionNode);
 			FunctionDataSourcePinName = TEXT("EntityHandle");
 			break;
 		case EMassFragmentSourceDataType::EntityTemplateData:
 			HasFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, HasTag_Template);
+			MASSAPI_LINK_WC(HasFunctionNode);
 			FunctionDataSourcePinName = TEXT("TemplateData");
 			break;
 		default:

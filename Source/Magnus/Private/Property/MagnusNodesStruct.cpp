@@ -14,7 +14,7 @@
 
 TMap<FName, FPropertyFilterFunc>& FStructMemberPropertyFilterRegistry::GetFilterMap()
 {
-	// 静态局部变量，线程安全且懒加载
+	// Static local — thread-safe and lazily initialized | 静态局部变量，线程安全且懒加载
 	static TMap<FName, FPropertyFilterFunc> FilterMap;
 	return FilterMap;
 }
@@ -70,7 +70,7 @@ void* FStructMemberTreeNode::GetMemberDataPtr(void* StructData) const
 		return nullptr;
 	}
 
-	// 使用偏移路径计算最终的数据指针
+	// Compute the final data pointer via the offset path | 使用偏移路径计算最终的数据指针
 	uint8* DataPtr = static_cast<uint8*>(StructData);
 
 	for (int32 Offset : PropertyOffsets)
@@ -88,7 +88,7 @@ const void* FStructMemberTreeNode::GetMemberDataPtr(const void* StructData) cons
 		return nullptr;
 	}
 
-	// 使用偏移路径计算最终的数据指针
+	// Compute the final data pointer via the offset path | 使用偏移路径计算最终的数据指针
 	const uint8* DataPtr = static_cast<const uint8*>(StructData);
 
 	for (int32 Offset : PropertyOffsets)
@@ -112,7 +112,7 @@ FString FStructMemberTreeNode::GetMemberValueAsString(const void* StructData) co
 		return TEXT("Invalid Ptr");
 	}
 
-	// 将属性值导出为字符串
+	// Export the property value as a string | 将属性值导出为字符串
 	FString ValueString;
 	Property->ExportTextItem_Direct(ValueString, MemberDataPtr, nullptr, nullptr, PPF_None);
 
@@ -126,7 +126,7 @@ FString FStructMemberTreeNode::GetGraphPinClassName() const
 		return TEXT("SGraphPin");
 	}
 
-	// 根据属性类型返回对应的 GraphPin 类名
+	// Return the matching GraphPin class name by property type | 根据属性类型返回对应的 GraphPin 类名
 	if (Property->IsA<FBoolProperty>())
 	{
 		return TEXT("SGraphPinBool");
@@ -165,7 +165,7 @@ FString FStructMemberTreeNode::GetGraphPinClassName() const
 		{
 			FName StructName = StructProperty->Struct->GetFName();
 
-			// 常见的结构体类型
+			// Common struct types | 常见的结构体类型
 			if (StructName == NAME_Vector)
 			{
 				return TEXT("SGraphPinVector");
@@ -209,7 +209,7 @@ FString FStructMemberTreeNode::GetGraphPinClassName() const
 		return TEXT("SGraphPinArray");
 	}
 
-	// 默认
+	// Default fallback | 默认
 	return TEXT("SGraphPin");
 }
 

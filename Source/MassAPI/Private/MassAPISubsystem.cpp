@@ -20,11 +20,18 @@ void UMassAPISubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Super::Initialize(Collection);
 	Collection.InitializeDependency<UMassEntitySubsystem>();
 	GetEntityManager();
+	SharedCommandBuffer = MakeShared<FMassCommandBuffer>();
 	UE_LOG(LogTemp, Log, TEXT("MassAPISubsystem Initialized."));
 }
 
 void UMassAPISubsystem::Deinitialize()
 {
+	// Flush any remaining commands before releasing the buffer | 释放缓冲区前刷新剩余命令
+	if (EntityManager && SharedCommandBuffer)
+	{
+		EntityManager->FlushCommands(SharedCommandBuffer);
+	}
+	SharedCommandBuffer.Reset();
 	EntityManager = nullptr;
 	MassEntitySubsystem = nullptr;
 	CurrentWorld = nullptr;
@@ -43,10 +50,10 @@ UMassAPISubsystem* UMassAPISubsystem::GetPtr()
 	return GWorld->GetSubsystem<UMassAPISubsystem>();
 }
 
-UMassAPISubsystem* UMassAPISubsystem::GetPtr(const UObject* WorldContextObject)
+UMassAPISubsystem* UMassAPISubsystem::GetPtr(const UObject* WorldContext)
 {
-	if (!WorldContextObject) return nullptr;
-	const UWorld* World = GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::LogAndReturnNull);
+	if (!WorldContext) return nullptr;
+	const UWorld* World = GEngine->GetWorldFromContextObject(WorldContext, EGetWorldErrorMode::LogAndReturnNull);
 	if (!World) return nullptr;
 	return World->GetSubsystem<UMassAPISubsystem>();
 }
@@ -58,9 +65,9 @@ UMassAPISubsystem& UMassAPISubsystem::GetRef()
 	return *Subsystem;
 }
 
-UMassAPISubsystem& UMassAPISubsystem::GetRef(const UObject* WorldContextObject)
+UMassAPISubsystem& UMassAPISubsystem::GetRef(const UObject* WorldContext)
 {
-	UMassAPISubsystem* Subsystem = GetPtr(WorldContextObject);
+	UMassAPISubsystem* Subsystem = GetPtr(WorldContext);
 	checkf(Subsystem, TEXT("Failed to get MassAPISubsystem from world context. Make sure the world is valid and the subsystem is initialized."));
 	return *Subsystem;
 }
@@ -104,7 +111,7 @@ void UMassAPISubsystem::Tick(float DeltaTime)
 
 	if (GetEntityManager())
 	{
-		EntityManager->FlushCommands();
+		FlushCommandBuffer();
 	}
 }
 
@@ -456,6 +463,20 @@ bool UMassAPISubsystem::ClearEntityFlag(FMassEntityHandle EntityHandle, EEntityF
 
 	UE_LOG(LogMassAPI, Warning, TEXT("ClearEntityFlag: Entity does not have FEntityFlagFragment. Flag not cleared."));
 	return false;
+}
+
+void UMassAPISubsystem::FlushCommandBuffer()
+{
+	FMassEntityManager* EM = GetEntityManager();
+	if (EM && SharedCommandBuffer)
+	{
+		EM->FlushCommands(SharedCommandBuffer);
+	}
+}
+
+void UMassAPISubsystem::FlushTickCommands()
+{
+	FlushCommandBuffer();
 }
 
 //--------------- Entity ForEach Iteration (cursor-based) | 实体遍历迭代（游标模式）---------------

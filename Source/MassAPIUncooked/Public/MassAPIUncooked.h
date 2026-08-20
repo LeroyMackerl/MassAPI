@@ -20,7 +20,7 @@ public:
 
 private:
 
-	// Pin Factory，用于创建自定义的蓝图引脚 Widget
+	// Pin Factory, used to create custom Blueprint pin widgets | Pin Factory，用于创建自定义的蓝图引脚 Widget
 	TSharedPtr<FMassAPIPinFactory> MassAPIPinFactory;
 
 };

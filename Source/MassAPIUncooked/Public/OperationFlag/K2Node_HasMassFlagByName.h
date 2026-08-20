@@ -32,6 +32,12 @@ public:
 	virtual bool IsNodePure() const override { return true; }
 	virtual bool ShouldShowNodeProperties() const override { return true; }
 
+	//———————— WorldContext.Pin																					————
+
+	/** Show an optional WorldContext input pin (off by default; when checked the pin appears and is wired through to the internal calls) | 显示可选的 WorldContext 输入引脚（默认关闭；勾选后出现并透传到内部调用） */
+	UPROPERTY(EditAnywhere, Category = "WorldContext", DisplayName = "Show World Context Pin")
+	bool bShowWorldContext = false;
+
 	//———————— Node.Appearance																						————
 
 	virtual FText GetNodeTitle(ENodeTitleType::Type TitleType) const override;

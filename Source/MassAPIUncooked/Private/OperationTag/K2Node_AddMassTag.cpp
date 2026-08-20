@@ -14,6 +14,8 @@
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "KismetCompiler.h"
 #include "NodeCompiler/Magnus_HyperNodeCompilerHandler.h"
+
+#include "MassAPIWorldContextPin.h"
 #include "K2Node_CallFunction.h"
 #include "K2Node_TemporaryVariable.h"
 #include "K2Node_ExecutionSequence.h"
@@ -25,7 +27,7 @@
 
 namespace UK2Node_AddMassTagHelper
 {
-	// DataSource类型到标题的映射
+	// Map of DataSource type to title | DataSource类型到标题的映射
 	static const TMap<EMassFragmentSourceDataType, FString> DataSourceTypeTitles =
 	{
 		{ EMassFragmentSourceDataType::None,					TEXT("AddMassTag") },
@@ -149,6 +151,12 @@ void UK2Node_AddMassTag::AllocateDefaultPins()
 	UEdGraphPin* DeferredPin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Boolean, DeferredPinName());
 	DeferredPin->DefaultValue = TEXT("false");
 
+	// Optional WorldContext pass-through pin | 可选 WorldContext 透传引脚
+	if (bShowWorldContext)
+	{
+		MassAPIWorldContext::CreateOn(this);
+	}
+
 	Super::AllocateDefaultPins();
 
 	// Initialize
@@ -161,7 +169,7 @@ void UK2Node_AddMassTag::ReallocatePinsDuringReconstruction(TArray<UEdGraphPin*>
 {
 	Super::ReallocatePinsDuringReconstruction(OldPins);
 
-	// 恢复DataSource引脚的类型
+	// Restore the DataSource pin type | 恢复DataSource引脚的类型
 	for (const UEdGraphPin* OldPin : OldPins)
 	{
 		if (OldPin && OldPin->PinName == DataSourcePinName())
@@ -169,7 +177,7 @@ void UK2Node_AddMassTag::ReallocatePinsDuringReconstruction(TArray<UEdGraphPin*>
 			if (UEdGraphPin* NewDataSourcePin = FindPin(DataSourcePinName()))
 			{
 				NewDataSourcePin->PinType = OldPin->PinType;
-				NewDataSourcePin->PinType.bIsReference = true; // 确保引用标志被保留
+				NewDataSourcePin->PinType.bIsReference = true; // ensure the reference flag is kept | 确保引用标志被保留
 			}
 			break;
 		}
@@ -213,10 +221,10 @@ void UK2Node_AddMassTag::ReallocatePinsDuringReconstruction(TArray<UEdGraphPin*>
 		}
 	}
 
-	// 更新缓存的DataSource类型
+	// Update the cached DataSource type | 更新缓存的DataSource类型
 	UpdateDataSourceType();
 
-	// 恢复Tag类型
+	// Restore the Tag type | 恢复Tag类型
 	UScriptStruct* OldTagStruct = GetTagStructFromOldPins(OldPins);
 	if (OldTagStruct)
 	{
@@ -278,20 +286,20 @@ void UK2Node_AddMassTag::PinDefaultValueChanged(UEdGraphPin* Pin)
 
 bool UK2Node_AddMassTag::IsConnectionDisallowed(const UEdGraphPin* MyPin, const UEdGraphPin* OtherPin, FString& OutReason) const
 {
-	// 限制DataSource引脚只能连接FEntityHandle或FEntityTemplateData
+	// Restrict the DataSource pin to FEntityHandle or FEntityTemplateData | 限制DataSource引脚只能连接FEntityHandle或FEntityTemplateData
 	if (MyPin && MyPin->PinName == DataSourcePinName())
 	{
-		// 不允许连接到Wildcard
+		// Connecting to Wildcard is not allowed | 不允许连接到Wildcard
 		if (OtherPin->PinType.PinCategory == UEdGraphSchema_K2::PC_Wildcard)
 		{
 			OutReason = TEXT("DataSource cannot connect to Wildcard. It must be either FEntityHandle or FEntityTemplateData.");
 			return true;
 		}
 
-		// 检查是否为有效的结构体类型
+		// Check whether it is a valid struct type | 检查是否为有效的结构体类型
 		if (const UScriptStruct* PinStruct = Cast<UScriptStruct>(OtherPin->PinType.PinSubCategoryObject.Get()))
 		{
-			// 只允许这两种类型
+			// Only these two types are allowed | 只允许这两种类型
 			if (PinStruct != FEntityHandle::StaticStruct() && PinStruct != FEntityTemplateData::StaticStruct())
 			{
 				OutReason = TEXT("DataSource must be either FEntityHandle or FEntityTemplateData.");
@@ -300,13 +308,13 @@ bool UK2Node_AddMassTag::IsConnectionDisallowed(const UEdGraphPin* MyPin, const 
 		}
 		else
 		{
-			// 不是结构体类型，拒绝连接
+			// Not a struct type — reject the connection | 不是结构体类型，拒绝连接
 			OutReason = TEXT("DataSource must be either FEntityHandle or FEntityTemplateData.");
 			return true;
 		}
 	}
 
-	// 限制TagType引脚只能连接有效的Tag结构体
+	// Restrict the TagType pin to valid Tag structs | 限制TagType引脚只能连接有效的Tag结构体
 	if (MyPin && MyPin->PinName == TagTypePinName())
 	{
 		if (const UScriptStruct* PinStruct = Cast<UScriptStruct>(OtherPin->PinType.PinSubCategoryObject.Get()))
@@ -326,7 +334,7 @@ void UK2Node_AddMassTag::NotifyPinConnectionListChanged(UEdGraphPin* Pin)
 {
 	Super::NotifyPinConnectionListChanged(Pin);
 
-	// 当DataSource引脚连接改变时，更新引脚类型和缓存
+	// When the DataSource pin connection changes, update pin type and cache | 当DataSource引脚连接改变时，更新引脚类型和缓存
 	if (Pin && Pin->PinName == DataSourcePinName())
 	{
 		UEdGraphPin* DataSourcePin = FindPin(DataSourcePinName());
@@ -334,29 +342,29 @@ void UK2Node_AddMassTag::NotifyPinConnectionListChanged(UEdGraphPin* Pin)
 		{
 			if (DataSourcePin->LinkedTo.Num() > 0)
 			{
-				// 有连接，同步类型
+				// Connected — sync the type | 有连接，同步类型
 				UEdGraphPin* LinkedPin = DataSourcePin->LinkedTo[0];
 				if (LinkedPin && LinkedPin->PinType.PinSubCategoryObject.IsValid())
 				{
 					DataSourcePin->PinType = LinkedPin->PinType;
-					DataSourcePin->PinType.bIsReference = true; // 确保引用标志被保留
+					DataSourcePin->PinType.bIsReference = true; // ensure the reference flag is kept | 确保引用标志被保留
 				}
 			}
 			else
 			{
-				// 断开连接，恢复为Wildcard
+				// Disconnected — restore Wildcard | 断开连接，恢复为Wildcard
 				DataSourcePin->PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
 				DataSourcePin->PinType.PinSubCategoryObject = nullptr;
-				DataSourcePin->PinType.bIsReference = true; // 确保引用标志被保留
+				DataSourcePin->PinType.bIsReference = true; // ensure the reference flag is kept | 确保引用标志被保留
 			}
 
-			// 更新缓存的类型
+			// Update the cached type | 更新缓存的类型
 			UpdateDataSourceType();
 			GetGraph()->NotifyNodeChanged(this);
 		}
 	}
 
-	// 当TagType引脚连接改变时，更新Tag类型
+	// When the TagType pin connection changes, update the Tag type | 当TagType引脚连接改变时，更新Tag类型
 	if (Pin && Pin->PinName == TagTypePinName())
 	{
 		if (Pin->LinkedTo.Num() == 0)
@@ -431,8 +439,8 @@ void UK2Node_AddMassTag::UpdateDataSourceType()
 
 void UK2Node_AddMassTag::OnTagTypeChanged()
 {
-	// AddMassTag 不需要特殊处理，因为没有额外的引脚
-	// 只需要通知图表更新即可
+	// AddMassTag needs no special handling — it has no extra pins | AddMassTag 不需要特殊处理，因为没有额外的引脚
+	// Notifying the graph of the change is enough | 只需要通知图表更新即可
 	GetGraph()->NotifyNodeChanged(this);
 }
 
@@ -443,7 +451,7 @@ bool UK2Node_AddMassTag::IsValidTagStruct(const UScriptStruct* Struct) const
 		return false;
 	}
 
-	// 检查是否是 FMassTag 派生类型
+	// Check whether it is an FMassTag-derived type | 检查是否是 FMassTag 派生类型
 	return Struct->IsChildOf(FMassTag::StaticStruct());
 }
 
@@ -484,7 +492,18 @@ void UK2Node_AddMassTag::PostEditChangeProperty(FPropertyChangedEvent& PropertyC
 
 	const FName PropertyName = (PropertyChangedEvent.Property != nullptr) ? PropertyChangedEvent.Property->GetFName() : NAME_None;
 
-	// 目前 AddMassTag 没有需要特殊处理的属性
+	// Optional WorldContext pin toggled | 可选 WorldContext 引脚开关变化
+	if (PropertyName == GET_MEMBER_NAME_CHECKED(UK2Node_AddMassTag, bShowWorldContext))
+	{
+		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin | 外科手术式增删引脚 —— 复刻插件内已验证的 bDeferred 模式
+		MassAPIWorldContext::SyncPinOn(this, bShowWorldContext);
+		if (UEdGraph* Graph = GetGraph())
+		{
+			Graph->NotifyNodeChanged(this);
+		}
+	}
+
+	// AddMassTag currently has no properties needing special handling | 目前 AddMassTag 没有需要特殊处理的属性
 }
 
 //================ Blueprint.Integration				========
@@ -506,7 +525,7 @@ HNCH_StartExpandNode(UK2Node_AddMassTag)
 
 virtual void Compile() override
 {
-	// 在编译前再次更新DataSourceType，确保类型正确
+	// Refresh DataSourceType once more before compiling to ensure correctness | 在编译前再次更新DataSourceType，确保类型正确
 	OwnerNode->UpdateDataSourceType();
 
 	if (OwnerNode->CachedDataSourceType == EMassFragmentSourceDataType::None)
@@ -515,7 +534,7 @@ virtual void Compile() override
 		return;
 	}
 
-	// 检查TagType是否为None
+	// Check whether TagType is None | 检查TagType是否为None
 	UScriptStruct* TagStruct = OwnerNode->GetTagStruct();
 	if (!TagStruct)
 	{
@@ -599,6 +618,7 @@ virtual void Compile() override
 		if (bIsEntityMode)
 		{
 			AddFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, AddTag_Entity);
+			MASSAPI_LINK_WC(AddFunctionNode);
 			Link(ArrayItemPin, FunctionInputPin(AddFunctionNode, TEXT("EntityHandle")));
 			Link(ProxyPin(UK2Node_AddMassTag::DeferredPinName()), FunctionInputPin(AddFunctionNode, TEXT("bDeferred")));
 			if (UEdGraphPin* DelegatePin = ProxyPin(UK2Node_AddMassTag::OnFinishedPinName()))
@@ -609,6 +629,7 @@ virtual void Compile() override
 		else
 		{
 			AddFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, AddTag_Template);
+			MASSAPI_LINK_WC(AddFunctionNode);
 			Link(ArrayItemPin, FunctionInputPin(AddFunctionNode, TEXT("TemplateData")));
 		}
 
@@ -650,6 +671,7 @@ virtual void Compile() override
 		{
 		case EMassFragmentSourceDataType::EntityHandle:
 			AddFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, AddTag_Entity);
+			MASSAPI_LINK_WC(AddFunctionNode);
 			FunctionDataSourcePinName = TEXT("EntityHandle");
 
 			// Link bDeferred
@@ -664,17 +686,18 @@ virtual void Compile() override
 
 		case EMassFragmentSourceDataType::EntityTemplateData:
 			AddFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, AddTag_Template);
+			MASSAPI_LINK_WC(AddFunctionNode);
 			FunctionDataSourcePinName = TEXT("TemplateData");
 			break;
 		default:
 			return;
 		}
 
-		// 连接执行流
+		// Link the execution flow | 连接执行流
 		Link(ProxyExecPin(), ExecPin(AddFunctionNode));
 		Link(ThenPin(AddFunctionNode), ProxyThenPin());
 
-		// 连接参数引脚
+		// Link the parameter pins | 连接参数引脚
 		Link(ProxyPin(UK2Node_AddMassTag::DataSourcePinName()), FunctionInputPin(AddFunctionNode, FunctionDataSourcePinName));
 		Link(ProxyPin(UK2Node_AddMassTag::TagTypePinName()), FunctionInputPin(AddFunctionNode, TEXT("TagType")));
 	}

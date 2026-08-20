@@ -1,10 +1,6 @@
+// Copyright 2026 Ember. All Rights Reserved.
+
 #if WITH_EDITOR
-
-
-/*
-* Magnus Nodes
-* Author: Ember, All Rights Reserved.
-*/
 
 #include "Common/MagnusNode_Assign.h"
 
@@ -154,14 +150,14 @@ void UMagnusNode_Assign::PostPasteNode()
 {
 	Super::PostPasteNode();
 
-	// 获取引脚
+	// Get the pins | 获取引脚
 	UEdGraphPin* TargetPin = GetTargetPin();
 	UEdGraphPin* ValuePin = GetValuePin();
 
-	// 只有当两个引脚都没有连接时才重置为Wildcard
+	// Only reset to Wildcard when neither pin is connected | 只有当两个引脚都没有连接时才重置为Wildcard
 	if (TargetPin->LinkedTo.Num() == 0 && ValuePin->LinkedTo.Num() == 0)
 	{
-		// 重置 Target 引脚为 Wildcard
+		// Reset the Target pin to Wildcard | 重置 Target 引脚为 Wildcard
 		TargetPin->PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
 		TargetPin->PinType.PinSubCategory = NAME_None;
 		TargetPin->PinType.PinSubCategoryObject = nullptr;
@@ -171,7 +167,7 @@ void UMagnusNode_Assign::PostPasteNode()
 			K2Schema->RecombinePin(TargetPin->SubPins[0]);
 		}
 
-		// 重置 Value 引脚为 Wildcard
+		// Reset the Value pin to Wildcard | 重置 Value 引脚为 Wildcard
 		ValuePin->PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
 		ValuePin->PinType.PinSubCategory = NAME_None;
 		ValuePin->PinType.PinSubCategoryObject = nullptr;
@@ -197,7 +193,7 @@ void UMagnusNode_Assign::CoerceTypeFromPin(const UEdGraphPin* Pin)
 		return;
 	}
 
-	// 当 Target 和 Value 都连接时，使用 Target 的类型
+	// When both Target and Value are connected, use Target's type | 当 Target 和 Value 都连接时，使用 Target 的类型
 	if (TargetPin->LinkedTo.Num() > 0 && ValuePin->LinkedTo.Num() > 0)
 	{
 		if (Pin == TargetPin)
@@ -213,7 +209,7 @@ void UMagnusNode_Assign::CoerceTypeFromPin(const UEdGraphPin* Pin)
 		return;
 	}
 
-	// 当只有一个引脚连接时，两个引脚都使用该引脚的类型
+	// When only one pin is connected, both pins use that pin's type | 当只有一个引脚连接时，两个引脚都使用该引脚的类型
 	if (Pin == TargetPin)
 	{
 		check(Pin->PinType.bIsReference && !Pin->PinType.IsContainer());

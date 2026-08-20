@@ -40,7 +40,7 @@ public:
 
 	//================ Node.Properties																			========
 
-	/** 结构体成员引用（支持递归嵌套和多选） */
+	/** Struct member reference (supports recursive nesting and multi-select) | 结构体成员引用（支持递归嵌套和多选） */
 	UPROPERTY(EditAnywhere, Category = "MemberSelection")
 	FStructRecursiveMemberReference StructMemberReference;
 

@@ -14,13 +14,15 @@
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "KismetCompiler.h"
 #include "NodeCompiler/Magnus_HyperNodeCompilerHandler.h"
+
+#include "MassAPIWorldContextPin.h"
 #include "K2Node_CallFunction.h"
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 namespace UK2Node_RemoveMassFragmentHelper
 {
-	// DataSource类型到标题的映射
+	// Mapping of DataSource type to title | DataSource类型到标题的映射
 	static const TMap<EMassFragmentSourceDataType, FString> DataSourceTypeTitles =
 	{
 		{ EMassFragmentSourceDataType::None,				TEXT("RemoveMassFragment") },
@@ -136,6 +138,12 @@ void UK2Node_RemoveMassFragment::AllocateDefaultPins()
 	// Always create return value, visibility handled in Expand
 	CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Boolean, ReturnValuePinName());
 
+	// Optional WorldContext pass-through pin | 可选 WorldContext 透传引脚
+	if (bShowWorldContext)
+	{
+		MassAPIWorldContext::CreateOn(this);
+	}
+
 	Super::AllocateDefaultPins();
 	UpdateDataSourceType();
 }
@@ -146,7 +154,7 @@ void UK2Node_RemoveMassFragment::ReallocatePinsDuringReconstruction(TArray<UEdGr
 {
 	Super::ReallocatePinsDuringReconstruction(OldPins);
 
-	// 恢复DataSource引脚的类型
+	// Restore the DataSource pin type | 恢复DataSource引脚的类型
 	for (const UEdGraphPin* OldPin : OldPins)
 	{
 		if (OldPin && OldPin->PinName == DataSourcePinName())
@@ -154,7 +162,7 @@ void UK2Node_RemoveMassFragment::ReallocatePinsDuringReconstruction(TArray<UEdGr
 			if (UEdGraphPin* NewDataSourcePin = FindPin(DataSourcePinName()))
 			{
 				NewDataSourcePin->PinType = OldPin->PinType;
-				NewDataSourcePin->PinType.bIsReference = true; // 确保引用标志被保留
+				NewDataSourcePin->PinType.bIsReference = true; // keep the reference flag set | 确保引用标志被保留
 			}
 			break;
 		}
@@ -203,10 +211,10 @@ void UK2Node_RemoveMassFragment::ReallocatePinsDuringReconstruction(TArray<UEdGr
 		}
 	}
 
-	// 更新缓存的DataSource类型
+	// Update the cached DataSource type | 更新缓存的DataSource类型
 	UpdateDataSourceType();
 
-	// 恢复Fragment类型
+	// Restore the Fragment type | 恢复Fragment类型
 	UScriptStruct* OldFragmentStruct = GetFragmentStructFromOldPins(OldPins);
 	if (OldFragmentStruct)
 	{
@@ -272,20 +280,20 @@ void UK2Node_RemoveMassFragment::PinDefaultValueChanged(UEdGraphPin* Pin)
 
 bool UK2Node_RemoveMassFragment::IsConnectionDisallowed(const UEdGraphPin* MyPin, const UEdGraphPin* OtherPin, FString& OutReason) const
 {
-	// 限制DataSource引脚只能连接FEntityHandle或FEntityTemplateData
+	// Restrict the DataSource pin to FEntityHandle or FEntityTemplateData connections | 限制DataSource引脚只能连接FEntityHandle或FEntityTemplateData
 	if (MyPin && MyPin->PinName == DataSourcePinName())
 	{
-		// 不允许连接到Wildcard
+		// Do not allow connecting to Wildcard | 不允许连接到Wildcard
 		if (OtherPin->PinType.PinCategory == UEdGraphSchema_K2::PC_Wildcard)
 		{
 			OutReason = TEXT("DataSource cannot connect to Wildcard. It must be either FEntityHandle or FEntityTemplateData.");
 			return true;
 		}
 
-		// 检查是否为有效的结构体类型
+		// Check whether this is a valid struct type | 检查是否为有效的结构体类型
 		if (const UScriptStruct* PinStruct = Cast<UScriptStruct>(OtherPin->PinType.PinSubCategoryObject.Get()))
 		{
-			// 只允许这两种类型
+			// Only these two types are allowed | 只允许这两种类型
 			if (PinStruct != FEntityHandle::StaticStruct() && PinStruct != FEntityTemplateData::StaticStruct())
 			{
 				OutReason = TEXT("DataSource must be either FEntityHandle or FEntityTemplateData.");
@@ -294,13 +302,13 @@ bool UK2Node_RemoveMassFragment::IsConnectionDisallowed(const UEdGraphPin* MyPin
 		}
 		else
 		{
-			// 不是结构体类型，拒绝连接
+			// Not a struct type; reject the connection | 不是结构体类型，拒绝连接
 			OutReason = TEXT("DataSource must be either FEntityHandle or FEntityTemplateData.");
 			return true;
 		}
 	}
 
-	// 限制FragmentType引脚只能连接有效的Fragment结构体
+	// Restrict the FragmentType pin to valid Fragment structs | 限制FragmentType引脚只能连接有效的Fragment结构体
 	if (MyPin && MyPin->PinName == FragmentTypePinName())
 	{
 		if (const UScriptStruct* PinStruct = Cast<UScriptStruct>(OtherPin->PinType.PinSubCategoryObject.Get()))
@@ -320,7 +328,7 @@ void UK2Node_RemoveMassFragment::NotifyPinConnectionListChanged(UEdGraphPin* Pin
 {
 	Super::NotifyPinConnectionListChanged(Pin);
 
-	// 当DataSource引脚连接改变时，更新引脚类型和缓存
+	// When the DataSource pin connection changes, update pin type and cache | 当DataSource引脚连接改变时，更新引脚类型和缓存
 	if (Pin && Pin->PinName == DataSourcePinName())
 	{
 		UEdGraphPin* DataSourcePin = FindPin(DataSourcePinName());
@@ -328,29 +336,29 @@ void UK2Node_RemoveMassFragment::NotifyPinConnectionListChanged(UEdGraphPin* Pin
 		{
 			if (DataSourcePin->LinkedTo.Num() > 0)
 			{
-				// 有连接，同步类型
+				// Connected: sync the type | 有连接，同步类型
 				UEdGraphPin* LinkedPin = DataSourcePin->LinkedTo[0];
 				if (LinkedPin && LinkedPin->PinType.PinSubCategoryObject.IsValid())
 				{
 					DataSourcePin->PinType = LinkedPin->PinType;
-					DataSourcePin->PinType.bIsReference = true; // 确保引用标志被保留
+					DataSourcePin->PinType.bIsReference = true; // keep the reference flag set | 确保引用标志被保留
 				}
 			}
 			else
 			{
-				// 断开连接，恢复为Wildcard
+				// Disconnected: restore Wildcard | 断开连接，恢复为Wildcard
 				DataSourcePin->PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
 				DataSourcePin->PinType.PinSubCategoryObject = nullptr;
-				DataSourcePin->PinType.bIsReference = true; // 确保引用标志被保留
+				DataSourcePin->PinType.bIsReference = true; // keep the reference flag set | 确保引用标志被保留
 			}
 
-			// 更新缓存的类型
+			// Update the cached type | 更新缓存的类型
 			UpdateDataSourceType();
 			GetGraph()->NotifyNodeChanged(this);
 		}
 	}
 
-	// 当FragmentType引脚连接改变时，更新Fragment类型
+	// When the FragmentType pin connection changes, update the Fragment type | 当FragmentType引脚连接改变时，更新Fragment类型
 	if (Pin && Pin->PinName == FragmentTypePinName())
 	{
 		if (Pin->LinkedTo.Num() == 0)
@@ -398,8 +406,8 @@ void UK2Node_RemoveMassFragment::UpdateDataSourceType()
 
 void UK2Node_RemoveMassFragment::OnFragmentTypeChanged()
 {
-	// RemoveMassFragment 不需要特殊处理，因为没有 InFragment 引脚
-	// 只需要通知图表更新即可
+	// RemoveMassFragment needs no special handling: it has no InFragment pin | RemoveMassFragment 不需要特殊处理，因为没有 InFragment 引脚
+	// Notifying the graph of the change is enough | 只需要通知图表更新即可
 	GetGraph()->NotifyNodeChanged(this);
 }
 
@@ -410,7 +418,7 @@ bool UK2Node_RemoveMassFragment::IsValidFragmentStruct(const UScriptStruct* Stru
 		return false;
 	}
 
-	// 检查是否是 4 种允许的 Mass Fragment 类型之一
+	// Check whether it is one of the 4 allowed Mass Fragment types | 检查是否是 4 种允许的 Mass Fragment 类型之一
 	const bool bIsMassFragment = Struct->IsChildOf(FMassFragment::StaticStruct());
 	const bool bIsChunkFragment = Struct->IsChildOf(FMassChunkFragment::StaticStruct());
 	const bool bIsSharedFragment = Struct->IsChildOf(FMassSharedFragment::StaticStruct());
@@ -456,7 +464,18 @@ void UK2Node_RemoveMassFragment::PostEditChangeProperty(FPropertyChangedEvent& P
 
 	const FName PropertyName = (PropertyChangedEvent.Property != nullptr) ? PropertyChangedEvent.Property->GetFName() : NAME_None;
 
-	// 目前 RemoveMassFragment 没有需要特殊处理的属性
+	// Optional WorldContext pin toggled | 可选 WorldContext 引脚开关变化
+	if (PropertyName == GET_MEMBER_NAME_CHECKED(UK2Node_RemoveMassFragment, bShowWorldContext))
+	{
+		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin | 外科手术式增删引脚 —— 复刻插件内已验证的 bDeferred 模式
+		MassAPIWorldContext::SyncPinOn(this, bShowWorldContext);
+		if (UEdGraph* Graph = GetGraph())
+		{
+			Graph->NotifyNodeChanged(this);
+		}
+	}
+
+	// Currently RemoveMassFragment has no properties needing special handling | 目前 RemoveMassFragment 没有需要特殊处理的属性
 }
 
 //================ Blueprint.Integration				========
@@ -478,7 +497,7 @@ HNCH_StartExpandNode(UK2Node_RemoveMassFragment)
 
 virtual void Compile() override
 {
-	// 在编译前再次更新DataSourceType，确保类型正确
+	// Update DataSourceType once more before compiling so the type is correct | 在编译前再次更新DataSourceType，确保类型正确
 	OwnerNode->UpdateDataSourceType();
 
 	if (OwnerNode->CachedDataSourceType == EMassFragmentSourceDataType::None)
@@ -487,7 +506,7 @@ virtual void Compile() override
 		return;
 	}
 
-	// 检查FragmentType是否为None
+	// Check whether FragmentType is None | 检查FragmentType是否为None
 	UScriptStruct* FragmentStruct = OwnerNode->GetFragmentStruct();
 	if (!FragmentStruct)
 	{
@@ -495,7 +514,7 @@ virtual void Compile() override
 		return;
 	}
 
-	// 根据DataSourceType选择对应的函数
+	// Pick the matching function based on DataSourceType | 根据DataSourceType选择对应的函数
 	UK2Node_CallFunction* RemoveFunctionNode = nullptr;
 	FString FunctionDataSourcePinName;
 
@@ -503,6 +522,7 @@ virtual void Compile() override
 	{
 	case EMassFragmentSourceDataType::EntityHandle:
 		RemoveFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, RemoveFragment_Entity_Unified);
+		MASSAPI_LINK_WC(RemoveFunctionNode);
 		FunctionDataSourcePinName = TEXT("EntityHandle");
 
 		// Link bDeferred
@@ -517,22 +537,23 @@ virtual void Compile() override
 
 	case EMassFragmentSourceDataType::EntityTemplateData:
 		RemoveFunctionNode = HNCH_SpawnFunctionNode(UMassAPIFuncLib, RemoveFragment_Template_Unified);
+		MASSAPI_LINK_WC(RemoveFunctionNode);
 		FunctionDataSourcePinName = TEXT("TemplateData");
 		break;
 	default:
 		return;
 	}
 
-	// 连接执行流
+	// Connect the execution flow | 连接执行流
 	Link(ProxyExecPin(), ExecPin(RemoveFunctionNode));
 	Link(ThenPin(RemoveFunctionNode), ProxyThenPin());
 
-	// 连接参数引脚
+	// Connect the parameter pins | 连接参数引脚
 	Link(ProxyPin(UK2Node_RemoveMassFragment::DataSourcePinName()), FunctionInputPin(RemoveFunctionNode, FunctionDataSourcePinName));
 	Link(ProxyPin(UK2Node_RemoveMassFragment::FragmentTypePinName()), FunctionInputPin(RemoveFunctionNode, TEXT("FragmentType")));
 
-	// 连接返回值引脚
-	// 注意：RemoveFragment_Template 返回 void，所以只有 EntityHandle 版本才连接返回值
+	// Connect the return-value pin | 连接返回值引脚
+	// Note: RemoveFragment_Template returns void, so only the EntityHandle version links the return value | 注意：RemoveFragment_Template 返回 void，所以只有 EntityHandle 版本才连接返回值
 	if (OwnerNode->CachedDataSourceType == EMassFragmentSourceDataType::EntityHandle)
 	{
 		UEdGraphPin* FunctionReturnPin = NodePin(RemoveFunctionNode, UEdGraphSchema_K2::PN_ReturnValue.ToString());
@@ -543,7 +564,7 @@ virtual void Compile() override
 	}
 	else
 	{
-		// Template 版本没有返回值，隐藏 ReturnValue 引脚
+		// The Template version has no return value; hide the ReturnValue pin | Template 版本没有返回值，隐藏 ReturnValue 引脚
 		if (UEdGraphPin* ReturnValuePin = ProxyPin(UK2Node_RemoveMassFragment::ReturnValuePinName()))
 		{
 			ReturnValuePin->BreakAllPinLinks();

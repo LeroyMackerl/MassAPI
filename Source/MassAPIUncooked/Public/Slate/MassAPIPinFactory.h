@@ -16,7 +16,7 @@
 
 #if WITH_EDITOR
 
- // * Pin Factory，用于为 MassAPI 蓝图节点创建自定义的 Pin Widget
+ // * Pin Factory, creates custom Pin widgets for MassAPI Blueprint nodes | Pin Factory，用于为 MassAPI 蓝图节点创建自定义的 Pin Widget
 class FMassAPIPinFactory : public FGraphPanelPinFactory
 {
 public:

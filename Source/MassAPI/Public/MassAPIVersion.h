@@ -111,3 +111,38 @@
 #define HAS_ALL_COMPOSITION(ThisComp, OtherComp) 	((ThisComp).GET_FRAGMENTS.HasAll((OtherComp).GET_FRAGMENTS) && 	 (ThisComp).GET_TAGS.HasAll((OtherComp).GET_TAGS) && 	 (ThisComp).GET_CHUNK_FRAGMENTS.HasAll((OtherComp).GET_CHUNK_FRAGMENTS) && 	 (ThisComp).GET_SHARED_FRAGMENTS.HasAll((OtherComp).GET_SHARED_FRAGMENTS) && 	 (ThisComp).GET_CONST_SHARED_FRAGMENTS.HasAll((OtherComp).GET_CONST_SHARED_FRAGMENTS))
 #define HAS_ANY_COMPOSITION(ThisComp, OtherComp) 	((ThisComp).GET_FRAGMENTS.HasAny((OtherComp).GET_FRAGMENTS) || 	 (ThisComp).GET_TAGS.HasAny((OtherComp).GET_TAGS) || 	 (ThisComp).GET_CHUNK_FRAGMENTS.HasAny((OtherComp).GET_CHUNK_FRAGMENTS) || 	 (ThisComp).GET_SHARED_FRAGMENTS.HasAny((OtherComp).GET_SHARED_FRAGMENTS) || 	 (ThisComp).GET_CONST_SHARED_FRAGMENTS.HasAny((OtherComp).GET_CONST_SHARED_FRAGMENTS))
 #endif
+//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// Mutable bit-set intersection (∩) for aggregate composition pruning | 可变位集交集(聚合 composition 剪枝用)
+// In-place AND of InComp's bits into InOutComp, on the publicly-accessible underlying TBitArray | 将 InComp 的位就地 AND 进 InOutComp,
+// (TStructTypeBitSet::StructTypesBitArray). Verified against engine sources: | 作用于公开的底层 TBitArray(TStructTypeBitSet::StructTypesBitArray)。已对照引擎源码验证:
+//   5.6 — public member (Comp.Fragments); 5.7 — non-const accessor (Comp.GetFragments(), mutable overload); | 5.6 公开成员;5.7 非 const 访问器;
+//   5.8 — unified FMassElementBitSet via non-const GetElementsBitSet() — single AND covers ALL element | 5.8 统一位集经非 const GetElementsBitSet() ——
+//         kinds, faster than per-type; per-type access is deprecated there and must not be written. | 单次 AND 覆盖全部元素类型(更快);该版本逐类型访问已废弃,不可用于写。
+//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+#if ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 8
+#define BIT_SET_INTERSECT_COMPOSITION(InOutComp, InComp) \
+	(InOutComp).GetElementsBitSet().StructTypesBitArray.CombineWithBitwiseAND((InComp).GetElementsBitSet().StructTypesBitArray, EBitwiseOperatorFlags::MaxSize)
+#else
+#define BIT_SET_INTERSECT_COMPOSITION(InOutComp, InComp) \
+	(InOutComp).GET_FRAGMENTS.StructTypesBitArray.CombineWithBitwiseAND((InComp).GET_FRAGMENTS.StructTypesBitArray, EBitwiseOperatorFlags::MaxSize); \
+	(InOutComp).GET_TAGS.StructTypesBitArray.CombineWithBitwiseAND((InComp).GET_TAGS.StructTypesBitArray, EBitwiseOperatorFlags::MaxSize); \
+	(InOutComp).GET_CHUNK_FRAGMENTS.StructTypesBitArray.CombineWithBitwiseAND((InComp).GET_CHUNK_FRAGMENTS.StructTypesBitArray, EBitwiseOperatorFlags::MaxSize); \
+	(InOutComp).GET_SHARED_FRAGMENTS.StructTypesBitArray.CombineWithBitwiseAND((InComp).GET_SHARED_FRAGMENTS.StructTypesBitArray, EBitwiseOperatorFlags::MaxSize); \
+	(InOutComp).GET_CONST_SHARED_FRAGMENTS.StructTypesBitArray.CombineWithBitwiseAND((InComp).GET_CONST_SHARED_FRAGMENTS.StructTypesBitArray, EBitwiseOperatorFlags::MaxSize)
+#endif
+//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// Non-trivially-copyable fragment opt-out (UE 5.7+) | 非平凡可复制片段退出声明
+//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+#if ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 7
+	#define MASS_FRAGMENT_ACCEPT_NOT_TRIVIALLY_COPYABLE(FragmentType) \
+		template<> \
+		struct TMassFragmentTraits<FragmentType> \
+		{ \
+			enum \
+			{ \
+				AuthorAcceptsItsNotTriviallyCopyable = true \
+			}; \
+		};
+#else
+	#define MASS_FRAGMENT_ACCEPT_NOT_TRIVIALLY_COPYABLE(FragmentType)
+#endif

@@ -34,6 +34,12 @@ public:
 	virtual bool IsNodePure() const override { return true; }
 	virtual bool ShouldShowNodeProperties() const override { return true; }
 
+	//———————— WorldContext.Pin																					————
+
+	/** Show an optional WorldContext input pin (off by default; when checked the pin appears and is wired through to the internal calls) | 显示可选的 WorldContext 输入引脚（默认关闭；勾选后出现并透传到内部调用） */
+	UPROPERTY(EditAnywhere, Category = "WorldContext", DisplayName = "Show World Context Pin")
+	bool bShowWorldContext = false;
+
 	//———————— Node.Appearance																						————
 
 	virtual FText GetNodeTitle(ENodeTitleType::Type TitleType) const override;
@@ -64,10 +70,10 @@ public:
 
 	//================ DataSource.Access																		========
 
-	// 缓存的DataSource类型
+	// Cached DataSource type | 缓存的DataSource类型
 	EMassFragmentSourceDataType CachedDataSourceType = EMassFragmentSourceDataType::None;
 
-	// 更新DataSource类型（从引脚类型推断）
+	// Update the DataSource type (inferred from the pin type) | 更新DataSource类型（从引脚类型推断）
 	void UpdateDataSourceType();
 
 	//================ Fragment.Access																			========
@@ -79,15 +85,15 @@ public:
 
 	//================ Member.Access																			========
 
-	/** 是否获取结构体成员（如果为True，则显示成员选择而非Fragment引脚） */
+	/** Whether to get a struct member (if True, shows member selection instead of the Fragment pin) | 是否获取结构体成员（如果为True，则显示成员选择而非Fragment引脚） */
 	UPROPERTY(EditAnywhere, Category = "MemberSelection")
 	bool bGetMember = false;
 
-	/** 结构体成员引用（支持递归嵌套和多选，当bGetMember=True时使用） */
+	/** Struct member reference (supports recursive nesting and multi-select; used when bGetMember=True) | 结构体成员引用（支持递归嵌套和多选，当bGetMember=True时使用） */
 	UPROPERTY(EditAnywhere, Category = "MemberSelection", meta = (EditCondition = "bGetMember"))
 	FStructRecursiveMemberReference StructMemberReference;
 
-	/** 当成员引用改变时调用 */
+	/** Called when the member reference changes | 当成员引用改变时调用 */
 	virtual void OnMemberReferenceChanged();
 
 	//================ Editor.PropertyChange																	========
@@ -107,7 +113,7 @@ public:
 	static FName DataSourcePinName() { return TEXT("DataSource"); }
 	static FName FragmentTypePinName() { return TEXT("FragmentType"); }
 	static FName FragmentOutPinName() { return TEXT("OutFragment"); }
-	static FName OutputPinName(const FString& MemberPath);  // 成员输出引脚名称
+	static FName OutputPinName(const FString& MemberPath);  // Member output pin name | 成员输出引脚名称
 
 };
 

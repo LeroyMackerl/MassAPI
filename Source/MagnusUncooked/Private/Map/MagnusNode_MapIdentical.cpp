@@ -1,10 +1,6 @@
+// Copyright 2026 Ember. All Rights Reserved.
+
 #if WITH_EDITOR
-
-
-/*
-* Magnus Nodes
-* Author: Ember, All Rights Reserved.
-*/
 
 #include "Map/MagnusNode_MapIdentical.h"
 

@@ -13,6 +13,8 @@
 #include "KismetCompiler.h"
 #include "NodeCompiler/Magnus_HyperNodeCompilerHandler.h"
 
+#include "MassAPIWorldContextPin.h"
+
 //================ Node.Configuration ========
 
 FText UK2Node_ForEachEntityHandle::GetNodeTitle(ENodeTitleType::Type TitleType) const
@@ -61,6 +63,12 @@ void UK2Node_ForEachEntityHandle::AllocateDefaultPins()
 
 	CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Exec, CompletedPinName());
 
+	// Optional WorldContext pass-through pin | 可选 WorldContext 透传引脚
+	if (bShowWorldContext)
+	{
+		MassAPIWorldContext::CreateOn(this);
+	}
+
 	Super::AllocateDefaultPins();
 }
 
@@ -79,6 +87,24 @@ void UK2Node_ForEachEntityHandle::GetMenuActions(FBlueprintActionDatabaseRegistr
 
 //================ Compiler.Handler ========
 
+
+//———————— Pin.ValueChange																					————
+
+void UK2Node_ForEachEntityHandle::PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent)
+{
+	if (PropertyChangedEvent.Property && PropertyChangedEvent.Property->GetFName() == GET_MEMBER_NAME_CHECKED(UK2Node_ForEachEntityHandle, bShowWorldContext))
+	{
+		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin | 外科手术式增删引脚 —— 复刻插件内已验证的 bDeferred 模式
+		MassAPIWorldContext::SyncPinOn(this, bShowWorldContext);
+		if (UEdGraph* Graph = GetGraph())
+		{
+			Graph->NotifyNodeChanged(this);
+		}
+	}
+
+	Super::PostEditChangeProperty(PropertyChangedEvent);
+}
+
 HNCH_StartExpandNode(UK2Node_ForEachEntityHandle)
 
 virtual void Compile() override
@@ -87,11 +113,13 @@ virtual void Compile() override
 
 	// 1. Cache array copy + reset index, return cursor ID | 缓存数组副本+重置索引，返回游标ID
 	UK2Node_CallFunction* CursorSetup = HNCH_SpawnFunctionNode(UMassAPIFuncLib, BeginEntityHandleArrayForEach);
+	MASSAPI_LINK_WC(CursorSetup);
 	Link(ProxyExecPin(), ExecPin(CursorSetup));
 	Link(ProxyPin(UK2Node_ForEachEntityHandle::ArrayPinName()), FunctionInputPin(CursorSetup, TEXT("Array")));
 
 	// 2. Step cursor → returns bool + fills Element/Index when true | 步进游标 → 返回bool，为true时填充Element/Index
 	UK2Node_CallFunction* CursorStep = HNCH_SpawnFunctionNode(UMassAPIFuncLib, AdvanceEntityHandleArrayForEach);
+	MASSAPI_LINK_WC(CursorStep);
 	Link(ThenPin(CursorSetup), ExecPin(CursorStep));
 	Link(FunctionReturnPin(CursorSetup), FunctionInputPin(CursorStep, TEXT("IterId")));
 

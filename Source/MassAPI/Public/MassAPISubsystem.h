@@ -61,10 +61,10 @@ protected:
 public:
 
 	static UMassAPISubsystem* GetPtr();
-	static UMassAPISubsystem* GetPtr(const UObject* WorldContextObject);
+	static UMassAPISubsystem* GetPtr(const UObject* WorldContext);
 
 	static UMassAPISubsystem& GetRef();
-	static UMassAPISubsystem& GetRef(const UObject* WorldContextObject);
+	static UMassAPISubsystem& GetRef(const UObject* WorldContext);
 
 	/**
 	 * Gets the entity manager, lazy-loading it if necessary.
@@ -74,17 +74,16 @@ public:
 	FMassEntityManager* GetEntityManager() const;
 
 	/**
-	 * Gets the global command buffer from the entity manager.
-	 * This is a convenience wrapper for GetEntityManager()->Defer()
+	 * Gets the subsystem-owned deferred command buffer (SharedCommandBuffer).
+	 * Flushed by FlushCommandBuffer() — call it after all Defer() ops for the current phase.
 	 * WARNING: Only use this outside of processor contexts!
 	 * Inside processors, use Context.Defer() instead
-	 * @return Reference to the global command buffer
+	 * @return Reference to the subsystem-owned deferred command buffer
 	 */
 	FORCEINLINE FMassCommandBuffer& Defer() const
 	{
-		FMassEntityManager* Manager = GetEntityManager();
-		checkf(Manager, TEXT("EntityManager is not available"));
-		return Manager->Defer();
+		checkf(SharedCommandBuffer, TEXT("SharedCommandBuffer is not available — MassAPISubsystem not initialized"));
+		return *SharedCommandBuffer;
 	}
 
 
@@ -139,11 +138,10 @@ public:
 		return AllResult && AnyResult && NoneResult;
 	}
 
-	/** * 检查实体的 Composition (Tags / Fragments) 是否匹配查询
-	 * @param Manager 实体管理器实例
-	 * @param ArchetypeHandle 要检查的实体的原型句柄
-	 * @param Query 要匹配的查询
-	 * @return 如果 Composition 匹配则返回 true, 否则返回 false
+	/** * Check whether the entity's Composition (Tags / Fragments) matches the query | 检查实体的 Composition (Tags / Fragments) 是否匹配查询
+	 * @param ArchetypeHandle the archetype handle of the entity to check | 要检查的实体的原型句柄
+	 * @param Query the query to match against | 要匹配的查询
+	 * @return true if the Composition matches, false otherwise | 如果 Composition 匹配则返回 true, 否则返回 false
 	 */
 	FORCEINLINE bool MatchQueryComposition(const FMassArchetypeHandle ArchetypeHandle, const FEntityQuery& Query) const
 	{
@@ -159,42 +157,41 @@ public:
 		return (AllResult && AnyResult && NoneResult);
 	}
 
-	/** * 检查实体的 Flags 是否匹配查询
-	 * @param Manager 实体管理器实例
-	 * @param EntityHandle 要检查的实体的句柄
-	 * @param Query 要匹配的查询
-	 * @return 如果 Flags 匹配则返回 true, 否则返回 false
+	/** * Check whether the entity's Flags match the query | 检查实体的 Flags 是否匹配查询
+	 * @param EntityHandle the handle of the entity to check | 要检查的实体的句柄
+	 * @param Query the query to match against | 要匹配的查询
+	 * @return true if the Flags match, false otherwise | 如果 Flags 匹配则返回 true, 否则返回 false
 	 */
 	FORCEINLINE bool MatchQueryFlag(const FEntityHandle EntityHandle, const FEntityQuery& Query) const
 	{
 		FMassEntityManager* Manager = GetEntityManager();
 		checkf(Manager, TEXT("EntityManager is not available"));
 
-		// 从查询中获取缓存的位掩码 (低位 0-63)
+		// Get the cached bitmask from the query (low bits 0-63) | 从查询中获取缓存的位掩码 (低位 0-63)
 		const int64 AllFlagsQueryLow = Query.GetAllFlagsBitmask();
 		const int64 AnyFlagsQueryLow = Query.GetAnyFlagsBitmask();
 		const int64 NoneFlagsQueryLow = Query.GetNoneFlagsBitmask();
 
-		// 从查询中获取缓存的位掩码 (高位 64-127)
+		// Get the cached bitmask from the query (high bits 64-127) | 从查询中获取缓存的位掩码 (高位 64-127)
 		const int64 AllFlagsQueryHigh = Query.GetAllFlagsBitmaskHigh();
 		const int64 AnyFlagsQueryHigh = Query.GetAnyFlagsBitmaskHigh();
 		const int64 NoneFlagsQueryHigh = Query.GetNoneFlagsBitmaskHigh();
 
-		// 只有在有标志位查询时才执行检查
+		// Run the check only when the query has flag bits | 只有在有标志位查询时才执行检查
 		if (AllFlagsQueryLow == 0 && AnyFlagsQueryLow == 0 && NoneFlagsQueryLow == 0 &&
 		    AllFlagsQueryHigh == 0 && AnyFlagsQueryHigh == 0 && NoneFlagsQueryHigh == 0)
 		{
-			return true; // 没有标志位查询，总是通过
+			return true; // no flag query present — always passes | 没有标志位查询，总是通过
 		}
 
-		// 尝试获取实体的 Flag Fragment
+		// Try to fetch the entity's Flag Fragment | 尝试获取实体的 Flag Fragment
 		const FEntityFlagFragment* FlagFragment = Manager->GetFragmentDataPtr<FEntityFlagFragment>(EntityHandle);
 
-		// 如果实体没有 Flag Fragment，则认为它的标志位为 0
+		// An entity without a Flag Fragment is treated as having zero flags | 如果实体没有 Flag Fragment，则认为它的标志位为 0
 		const int64 EntityFlagsLow = FlagFragment ? FlagFragment->Flags : 0;
 		const int64 EntityFlagsHigh = FlagFragment ? FlagFragment->FlagsHigh : 0;
 
-		// 执行标志位检查 (低位 + 高位)
+		// Perform the flag check (low + high bits) | 执行标志位检查 (低位 + 高位)
 		// All flags: must have ALL in both low and high
 		const bool bAllLow = (AllFlagsQueryLow == 0) || ((EntityFlagsLow & AllFlagsQueryLow) == AllFlagsQueryLow);
 		const bool bAllHigh = (AllFlagsQueryHigh == 0) || ((EntityFlagsHigh & AllFlagsQueryHigh) == AllFlagsQueryHigh);
@@ -214,10 +211,10 @@ public:
 	}
 
 	/**
-	 * 检查实体是否完整匹配查询（包括 Composition 和 Flags）
-	 * @param EntityHandle 要检查的实体的句柄
-	 * @param Query 要匹配的查询
-	 * @return 如果实体完整匹配查询则返回 true, 否则返回 false
+	 * Check whether the entity fully matches the query (Composition AND Flags) | 检查实体是否完整匹配查询（包括 Composition 和 Flags）
+	 * @param EntityHandle the handle of the entity to check | 要检查的实体的句柄
+	 * @param Query the query to match against | 要匹配的查询
+	 * @return true if the entity fully matches the query, false otherwise | 如果实体完整匹配查询则返回 true, 否则返回 false
 	 */
 	FORCEINLINE bool MatchQuery(const FEntityHandle EntityHandle, const FEntityQuery& Query) const
 	{
@@ -241,7 +238,51 @@ public:
 			return false;
 		}
 
-		// 所有检查都通过
+		// All checks passed | 所有检查都通过
+		return true;
+	}
+
+	/**
+	 * Per-entity match for the None composition + flags only — the All/Any composition
+	 * match is guaranteed upstream by the hash-grid cell-level check (a cell's Composition
+	 * is the union of its agents', so every agent passes All/Any when its cell does).
+	 * Used by the trace gather hot loop to avoid re-running the composition bit-set
+	 * comparison per candidate. | 仅检查 None 组合 + flags 的逐实体匹配 —— All/Any 组合匹配
+	 * 已由 hash-grid 的 cell 级检查在上游保证（cell Composition 是内部 agent 的并集，
+	 * cell 通过则内部每个 agent 必然通过 All/Any）。trace 收集热循环用它避免每个候选
+	 * 重复执行 composition 位集比较。
+	 * @param EntityHandle 要检查的实体的句柄
+	 * @param Query 要匹配的查询
+	 * @return 匹配返回 true, 否则返回 false
+	 */
+	// Per-entity full match of composition and flags (All/Any/None). Aggregation-level (block/cell) composition | 实体级完整 composition + flags 匹配（All/Any/None）。聚合级（block/cell）composition
+	// is a UNION and can only prune "impossible" cells (missing an All fragment / absent all Any fragments); it | 是并集，只能剪掉"必不可能"的单元（缺某个 All fragment / 全无 Any fragment）；永远不能
+	// can NEVER confirm an entity matches All (union members may each hold a different fragment — e.g. | 确认实体匹配 All（并集成员可能各持不同 fragment —— 如 AllList=敌方队伍 tag 时队友与
+	// teammates and enemies sharing a cell when AllList is the enemy team tag) nor exclude by None (union | 敌人同格），也不能按 None 排除（并集成员可能没有该排除项）。因此必须保留下方完整
+	// members may lack the excluded fragment). The full per-entity check below is required. IsValid intentionally skipped — grid rebuilds from live entities every frame; consumers re-validate. | 逐实体检查。IsValid 有意省略 —— grid 每帧从活实体重建；消费方会重新校验。
+	FORCEINLINE bool MatchQueryCompositionAndFlags(const FEntityHandle EntityHandle, const FEntityQuery& Query) const
+	{
+		FMassEntityManager* Manager = GetEntityManager();
+		checkf(Manager, TEXT("EntityManager is not available"));
+
+		if (UNLIKELY(!Manager->IsEntityActive(EntityHandle))) return false;
+
+		const FMassArchetypeHandle ArchetypeHandle = Manager->GetArchetypeForEntity(EntityHandle);
+		if (UNLIKELY(!ArchetypeHandle.IsValid())) return false;
+
+		// Full composition match — per-entity only (cell/block union cannot confirm All or exclude None)
+		// | 完整 composition 匹配 —— 仅逐实体维度（cell/block 并集不能确认 All 或排除 None）
+		if (UNLIKELY(!Query.AllList.IsEmpty() || !Query.AnyList.IsEmpty() || !Query.NoneList.IsEmpty()))
+		{
+			const FMassArchetypeCompositionDescriptor& Composition = Manager->GetArchetypeComposition(ArchetypeHandle);
+			if (!Query.AllList.IsEmpty() && !HasAll(Composition, Query.GetAllComposition())) return false;
+			if (!Query.AnyList.IsEmpty() && !HasAny(Composition, Query.GetAnyComposition())) return false;
+			if (!Query.NoneList.IsEmpty() && HasAny(Composition, Query.GetNoneComposition())) return false;
+		}
+
+		// Flags — per-entity only | flags —— 仅逐实体维度
+		if (!MatchQueryFlag(EntityHandle, Query)) return false;
+
 		return true;
 	}
 
@@ -533,14 +574,23 @@ public:
 	template<typename... TArgs>
 	FORCEINLINE FMassEntityHandle BuildEntityDefer(FMassCommandBuffer& CommandBuffer, TArgs&&... Args) const
 	{
-		FMassEntityManager* Manager = GetEntityManager();
-		checkf(Manager, TEXT("EntityManager is not available"));
-
-		const FMassEntityHandle ReservedEntity = Manager->ReserveEntity();
-
-		CommandBuffer.PushCommand<FMassCommandBuildEntity>(ReservedEntity, Forward<TArgs>(Args)...); // [RESTORED] Original behavior.
-
-		return ReservedEntity;
+		// Build a temporary FMassEntityTemplateData; delegate to template-based BuildEntityDefer | 构建临时 FMassEntityTemplateData，委托给基于模板的 BuildEntityDefer，
+		//   so ALL fragments+tags land in ONE atomic create command. | 所有片段+标签合并为一条原子创建命令。
+		FMassEntityTemplateData TemplateData;
+		auto ProcessArg = [&TemplateData](auto&& Arg)
+		{
+			using ArgType = std::decay_t<decltype(Arg)>;
+			if constexpr (UE::Mass::CTag<ArgType>)
+			{
+				TemplateData.AddTag<ArgType>();
+			}
+			else if constexpr (UE::Mass::CFragment<ArgType>)
+			{
+				TemplateData.AddFragment(FConstStructView::Make(Forward<decltype(Arg)>(Arg)));
+			}
+		};
+		(ProcessArg(Forward<TArgs>(Args)), ...);
+		return BuildEntityDefer(CommandBuffer, TemplateData);
 	}
 
 	/**
@@ -1723,7 +1773,7 @@ public:
 
 	/**
 	 * 向实体添加一个标志。
-	 * (如果 FEntityFlagFragment 不存在，会自动添加)
+	 * (如果实体没有 FEntityFlagFragment，设置将失败并记录警告)
 	 * @param EntityHandle The entity to modify.
 	 * @param FlagToSet The flag to add.
 	 * @return True if the flag was successfully set (or was already set), false on failure (e.g., invalid entity).
@@ -1849,9 +1899,22 @@ public:
 	/** Monotonically increasing cursor ID | 单调递增游标ID */
 	int32 NextForEachId = 0;
 
+public:
+	//------------------- Shared Command Buffer | 共享命令缓冲区 ---------------
+
+	/** Get the API-owned persistent command buffer | 获取API拥有的持久命令缓冲区 */
+	TSharedPtr<FMassCommandBuffer> GetSharedCommandBuffer() const { return SharedCommandBuffer; }
+
+	/** Flush the API-owned command buffer to the entity manager | 将API拥有的命令缓冲区刷新到实体管理器 */
+	void FlushCommandBuffer();
+
+	/** Flush the shared command buffer to the entity manager (deprecated alias for FlushCommandBuffer) | 将共享命令缓冲区刷新到实体管理器（FlushCommandBuffer的废弃别名） */
+	void FlushTickCommands();
 
 private:
 	//------------------- Other ---------------
+
+	TSharedPtr<FMassCommandBuffer> SharedCommandBuffer;
 
 	UPROPERTY()
 	mutable TObjectPtr<UWorld> CurrentWorld;

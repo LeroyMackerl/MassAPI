@@ -11,7 +11,7 @@
 
 #include "CoreMinimal.h"
 
-// Widget 相关头文件
+// Widget-related headers | Widget 相关头文件
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Text/STextBlock.h"
@@ -32,7 +32,7 @@
 
 //———————— Widget Creator						    																        ————
 
-// 通用的动态网格UI模板函数
+// Generic dynamic grid UI template function | 通用的动态网格UI模板函数
 inline TSharedRef<SWidget> MCWH_ComboValueOptions(
 	const TArray<TPair<TFunction<TSharedRef<SWidget>(int32)>, float>>& ColumnDefinitions,
 	int32 PropertyRow = 2,
@@ -40,17 +40,17 @@ inline TSharedRef<SWidget> MCWH_ComboValueOptions(
 	float ComboSpacerWidth = 15.f,
 	float EdgeSpacerHeight = 5.f)
 {
-	// 创建水平盒容器
+	// Create the horizontal box container | 创建水平盒容器
 	TSharedRef<SHorizontalBox> HorizontalBox = SNew(SHorizontalBox);
 
-	// 遍历每列定义
+	// Iterate each column definition | 遍历每列定义
 	for (int32 ColIndex = 0; ColIndex < ColumnDefinitions.Num(); ++ColIndex)
 	{
 		const TPair<TFunction<TSharedRef<SWidget>(int32)>, float>& ColumnDef = ColumnDefinitions[ColIndex];
 		const TFunction<TSharedRef<SWidget>(int32)>& GetWidgetForRow = ColumnDef.Key;
 		const float ColumnWidth = ColumnDef.Value;
 
-		// 如果不是第一列，添加间距
+		// Unless this is the first column, add a spacer | 如果不是第一列，添加间距
 		if (ColIndex > 0)
 		{
 			HorizontalBox->AddSlot()
@@ -61,7 +61,7 @@ inline TSharedRef<SWidget> MCWH_ComboValueOptions(
 			];
 		}
 
-		// 创建当前列的垂直盒
+		// Create the vertical box for this column | 创建当前列的垂直盒
 		TSharedRef<SVerticalBox> ColumnVerticalBox = SNew(SVerticalBox);
 		for (int32 RowIndex = 0; RowIndex < PropertyRow; ++RowIndex)
 		{
@@ -73,7 +73,7 @@ inline TSharedRef<SWidget> MCWH_ComboValueOptions(
 			];
 		}
 
-		// 添加列到水平盒
+		// Add the column to the horizontal box | 添加列到水平盒
 		HorizontalBox->AddSlot()
 		.AutoWidth()
 		[
@@ -85,33 +85,33 @@ inline TSharedRef<SWidget> MCWH_ComboValueOptions(
 		];
 	}
 
-	// 如果不需要上下边距且没有最小高度要求，直接返回水平盒
+	// No edge spacers and no min height — return the horizontal box directly | 如果不需要上下边距且没有最小高度要求，直接返回水平盒
 	if (EdgeSpacerHeight <= 0.f && MinWidgetHeight <= 0.f)
 	{
 		return HorizontalBox;
 	}
 
-	// 创建最终内容控件
+	// Create the final content widget | 创建最终内容控件
 	TSharedRef<SWidget> ContentWidget = HorizontalBox;
 
-	// 如果需要上下边距，包装垂直盒
+	// Wrap in a vertical box when edge spacers are needed | 如果需要上下边距，包装垂直盒
 	if (EdgeSpacerHeight > 0.f)
 	{
 		ContentWidget = SNew(SVerticalBox)
-			// 顶部间距
+			// Top spacer | 顶部间距
 			+ SVerticalBox::Slot()
 			.AutoHeight()
 			[
 				SNew(SSpacer)
 				.Size(FVector2D(0.f, EdgeSpacerHeight))
 			]
-			// 主要内容
+			// Main content | 主要内容
 			+ SVerticalBox::Slot()
 			.FillHeight(1.f)
 			[
 				ContentWidget
 			]
-			// 底部间距
+			// Bottom spacer | 底部间距
 			+ SVerticalBox::Slot()
 			.AutoHeight()
 			[
@@ -120,7 +120,7 @@ inline TSharedRef<SWidget> MCWH_ComboValueOptions(
 			];
 	}
 
-	// 如果设置了最小高度，用SBox包装
+	// Wrap in SBox when a min height is set | 如果设置了最小高度，用SBox包装
 	if (MinWidgetHeight > 0.f)
 	{
 		return SNew(SBox)
@@ -135,13 +135,13 @@ inline TSharedRef<SWidget> MCWH_ComboValueOptions(
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
-// Title风格的Button控件
+// Title-style Button widget | Title风格的Button控件
 inline TSharedRef<SWidget> MCWH_TitleButton(
 	const FText& Text,
 	const FOnClicked& OnClickedDelegate
 )
 {
-	// 获取ToggleButtonCheckbox样式，并映射到Button样式
+	// Take the ToggleButtonCheckbox style and map it to a Button style | 获取ToggleButtonCheckbox样式，并映射到Button样式
 	const FCheckBoxStyle* ToggleCheckBoxStyle = &FAppStyle::Get().GetWidgetStyle<FCheckBoxStyle>("ToggleButtonCheckbox");
 	static const FButtonStyle TitleButtonStyle = FButtonStyle()
 		.SetNormal(ToggleCheckBoxStyle->UncheckedImage)
@@ -167,7 +167,7 @@ inline TSharedRef<SWidget> MCWH_TitleButton(
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
-// Title风格的CheckBox控件
+// Title-style CheckBox widget | Title风格的CheckBox控件
 inline TSharedRef<SWidget> MCWH_TitleCheckBox(
 	const FText& Text,
 	const FOnCheckStateChanged& OnCheckStateChangedDelegate,

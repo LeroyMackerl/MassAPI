@@ -33,22 +33,19 @@
 DEFINE_LOG_CATEGORY_STATIC(LogMassBlueprintAPI, Log, All);
 
 
-void UMassAPIFuncLib::FlushMassCommands(const UObject* WorldContextObject)
+void UMassAPIFuncLib::FlushMassCommands(const UObject* WorldContext)
 {
-	if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject))
+	if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext))
 	{
-		if (FMassEntityManager* Manager = MassAPI->GetEntityManager())
-		{
-			Manager->FlushCommands();
-		}
+		MassAPI->FlushCommandBuffer();
 	}
 }
 
 //================ Entity Operations																			========
 
-bool UMassAPIFuncLib::IsValid(const UObject* WorldContextObject, const FEntityHandle& EntityHandle)
+bool UMassAPIFuncLib::IsValid(const UObject* WorldContext, const FEntityHandle& EntityHandle)
 {
-	if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject))
+	if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext))
 	{
 		return MassAPI->IsValid(EntityHandle);
 	}
@@ -67,9 +64,9 @@ bool UMassAPIFuncLib::NotEqual_EntityHandle(const FEntityHandle& A, const FEntit
 
 //———————— Destroy.Entity																							————
 
-void UMassAPIFuncLib::DestroyEntity(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, const bool bDeferred, const FOnMassDeferredFinished OnFinished)
+void UMassAPIFuncLib::DestroyEntity(const UObject* WorldContext, const FEntityHandle& EntityHandle, const bool bDeferred, const FOnMassDeferredFinished OnFinished)
 {
-	if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject))
+	if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext))
 	{
 		if (bDeferred)
 		{
@@ -93,9 +90,9 @@ void UMassAPIFuncLib::DestroyEntity(const UObject* WorldContextObject, const FEn
 	}
 }
 
-void UMassAPIFuncLib::DestroyEntities(const UObject* WorldContextObject, const TArray<FEntityHandle>& EntityHandles, const bool bDeferred, const FOnMassDeferredFinished OnFinished)
+void UMassAPIFuncLib::DestroyEntities(const UObject* WorldContext, const TArray<FEntityHandle>& EntityHandles, const bool bDeferred, const FOnMassDeferredFinished OnFinished)
 {
-	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject);
+	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext);
 	if (!MassAPI || EntityHandles.Num() == 0) return;
 
 	TArray<FMassEntityHandle> MassHandles;
@@ -141,9 +138,9 @@ void UMassAPIFuncLib::DestroyEntities(const UObject* WorldContextObject, const T
 
 //================ Entity Building																				========
 
-FEntityHandle UMassAPIFuncLib::BuildEntityFromTemplateData(const UObject* WorldContextObject, UPARAM(ref) const FEntityTemplateData& TemplateData, const bool bDeferred, const FOnMassDeferredFinished OnFinished)
+FEntityHandle UMassAPIFuncLib::BuildEntityFromTemplateData(const UObject* WorldContext, UPARAM(ref) const FEntityTemplateData& TemplateData, const bool bDeferred, const FOnMassDeferredFinished OnFinished)
 {
-	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject);
+	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext);
 	if (!MassAPI) return FEntityHandle();
 
 	// Make sure we have valid data
@@ -201,12 +198,12 @@ FEntityHandle UMassAPIFuncLib::BuildEntityFromTemplateData(const UObject* WorldC
 	}
 }
 
-TArray<FEntityHandle> UMassAPIFuncLib::BuildEntitiesFromTemplateData(const UObject* WorldContextObject, int32 Quantity, UPARAM(ref) const FEntityTemplateData& TemplateData, const bool bDeferred, const FOnMassDeferredFinished OnFinished)
+TArray<FEntityHandle> UMassAPIFuncLib::BuildEntitiesFromTemplateData(const UObject* WorldContext, int32 Quantity, UPARAM(ref) const FEntityTemplateData& TemplateData, const bool bDeferred, const FOnMassDeferredFinished OnFinished)
 {
 	TArray<FEntityHandle> BPHandles;
 	if (Quantity <= 0) return BPHandles;
 
-	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject);
+	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext);
 	if (!MassAPI) return BPHandles;
 
 	FMassEntityTemplateData* Data = TemplateData.Get();
@@ -292,12 +289,12 @@ TArray<FEntityHandle> UMassAPIFuncLib::BuildEntitiesFromTemplateData(const UObje
 	return BPHandles;
 }
 
-TArray<FEntityHandle> UMassAPIFuncLib::BuildEntitiesFromTemplateDataArray(const UObject* WorldContextObject, UPARAM(ref) const TArray<FEntityTemplateData>& TemplateDatas, const bool bDeferred, const FOnMassDeferredFinished OnFinished)
+TArray<FEntityHandle> UMassAPIFuncLib::BuildEntitiesFromTemplateDataArray(const UObject* WorldContext, UPARAM(ref) const TArray<FEntityTemplateData>& TemplateDatas, const bool bDeferred, const FOnMassDeferredFinished OnFinished)
 {
 	TArray<FEntityHandle> BPHandles;
 	if (TemplateDatas.Num() == 0) return BPHandles;
 
-	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject);
+	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext);
 	if (!MassAPI) return BPHandles;
 
 	FMassEntityManager* Manager = MassAPI->GetEntityManager();
@@ -401,21 +398,21 @@ TArray<FEntityHandle> UMassAPIFuncLib::BuildEntitiesFromTemplateDataArray(const 
 
 //================ Entity Querying & BP Processors																========
 
-bool UMassAPIFuncLib::MatchEntityQuery(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UPARAM(ref) const FEntityQuery& Query)
+bool UMassAPIFuncLib::MatchEntityQuery(const UObject* WorldContext, const FEntityHandle& EntityHandle, UPARAM(ref) const FEntityQuery& Query)
 {
-	if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject))
+	if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext))
 	{
 		return MassAPI->MatchQuery(EntityHandle, Query);
 	}
 	return false;
 }
 
-void UMassAPIFuncLib::MatchEntitiesQuery(const UObject* WorldContextObject, const TArray<FEntityHandle>& EntityHandles, UPARAM(ref) const FEntityQuery& Query, TArray<FEntityHandle>& MatchingHandles, TArray<FEntityHandle>& UnmatchingHandles)
+void UMassAPIFuncLib::MatchEntitiesQuery(const UObject* WorldContext, const TArray<FEntityHandle>& EntityHandles, UPARAM(ref) const FEntityQuery& Query, TArray<FEntityHandle>& MatchingHandles, TArray<FEntityHandle>& UnmatchingHandles)
 {
 	MatchingHandles.Reset();
 	UnmatchingHandles.Reset();
 
-	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject);
+	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext);
 	if (!MassAPI)
 	{
 		UnmatchingHandles = EntityHandles;
@@ -438,9 +435,9 @@ void UMassAPIFuncLib::MatchEntitiesQuery(const UObject* WorldContextObject, cons
 	}
 }
 
-int32 UMassAPIFuncLib::GetNumMatchingEntities(const UObject* WorldContextObject, UPARAM(ref) const FEntityQuery& Query)
+int32 UMassAPIFuncLib::GetNumMatchingEntities(const UObject* WorldContext, UPARAM(ref) const FEntityQuery& Query)
 {
-	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject);
+	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext);
 	if (!MassAPI) return 0;
 
 	FMassEntityManager* EntityManager = MassAPI->GetEntityManager();
@@ -498,11 +495,11 @@ int32 UMassAPIFuncLib::GetNumMatchingEntities(const UObject* WorldContextObject,
 	return Count;
 }
 
-TArray<FEntityHandle> UMassAPIFuncLib::GetMatchingEntities(const UObject* WorldContextObject, UPARAM(ref) const FEntityQuery& Query)
+TArray<FEntityHandle> UMassAPIFuncLib::GetMatchingEntities(const UObject* WorldContext, UPARAM(ref) const FEntityQuery& Query)
 {
 	TArray<FEntityHandle> BPHandles;
 
-	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject);
+	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext);
 	if (!MassAPI) return BPHandles;
 
 	FMassEntityManager* EntityManager = MassAPI->GetEntityManager();
@@ -566,12 +563,12 @@ TArray<FEntityHandle> UMassAPIFuncLib::GetMatchingEntities(const UObject* WorldC
 	return BPHandles;
 }
 
-int32 UMassAPIFuncLib::BeginEntityForEach(const UObject* WorldContextObject, const FEntityQuery& Query)
+int32 UMassAPIFuncLib::BeginEntityForEach(const UObject* WorldContext, const FEntityQuery& Query)
 {
-	UMassAPISubsystem* Subsystem = UMassAPISubsystem::GetPtr(WorldContextObject);
+	UMassAPISubsystem* Subsystem = UMassAPISubsystem::GetPtr(WorldContext);
 	if (!Subsystem) return -1;
 
-	TArray<FEntityHandle> Matching = GetMatchingEntities(WorldContextObject, Query);
+	TArray<FEntityHandle> Matching = GetMatchingEntities(WorldContext, Query);
 	const int32 IterId = Subsystem->NextForEachId++;
 	FEntityForEachState& State = Subsystem->EntityForEachStates.Add(IterId);
 	State.Entities = MoveTemp(Matching);
@@ -579,9 +576,9 @@ int32 UMassAPIFuncLib::BeginEntityForEach(const UObject* WorldContextObject, con
 	return IterId;
 }
 
-bool UMassAPIFuncLib::AdvanceEntityForEach(const UObject* WorldContextObject, int32 IterId, FEntityHandle& OutElement, int32& OutIndex)
+bool UMassAPIFuncLib::AdvanceEntityForEach(const UObject* WorldContext, int32 IterId, FEntityHandle& OutElement, int32& OutIndex)
 {
-	UMassAPISubsystem* Subsystem = UMassAPISubsystem::GetPtr(WorldContextObject);
+	UMassAPISubsystem* Subsystem = UMassAPISubsystem::GetPtr(WorldContext);
 	if (!Subsystem) return false;
 
 	FEntityForEachState* State = Subsystem->EntityForEachStates.Find(IterId);
@@ -596,9 +593,9 @@ bool UMassAPIFuncLib::AdvanceEntityForEach(const UObject* WorldContextObject, in
 	return true;
 }
 
-int32 UMassAPIFuncLib::BeginEntityHandleArrayForEach(const UObject* WorldContextObject, const TArray<FEntityHandle>& Array)
+int32 UMassAPIFuncLib::BeginEntityHandleArrayForEach(const UObject* WorldContext, const TArray<FEntityHandle>& Array)
 {
-	UMassAPISubsystem* Subsystem = UMassAPISubsystem::GetPtr(WorldContextObject);
+	UMassAPISubsystem* Subsystem = UMassAPISubsystem::GetPtr(WorldContext);
 	if (!Subsystem) return -1;
 
 	const int32 IterId = Subsystem->NextForEachId++;
@@ -608,9 +605,9 @@ int32 UMassAPIFuncLib::BeginEntityHandleArrayForEach(const UObject* WorldContext
 	return IterId;
 }
 
-bool UMassAPIFuncLib::AdvanceEntityHandleArrayForEach(const UObject* WorldContextObject, int32 IterId, FEntityHandle& OutElement, int32& OutIndex)
+bool UMassAPIFuncLib::AdvanceEntityHandleArrayForEach(const UObject* WorldContext, int32 IterId, FEntityHandle& OutElement, int32& OutIndex)
 {
-	UMassAPISubsystem* Subsystem = UMassAPISubsystem::GetPtr(WorldContextObject);
+	UMassAPISubsystem* Subsystem = UMassAPISubsystem::GetPtr(WorldContext);
 	if (!Subsystem) return false;
 
 	FEntityForEachState* State = Subsystem->EntityForEachStates.Find(IterId);
@@ -627,9 +624,9 @@ bool UMassAPIFuncLib::AdvanceEntityHandleArrayForEach(const UObject* WorldContex
 
 //================ TemplateData Operations																		========
 
-FEntityTemplateData UMassAPIFuncLib::GetTemplateData(const UObject* WorldContextObject, UPARAM(ref) const FEntityTemplate& Template)
+FEntityTemplateData UMassAPIFuncLib::GetTemplateData(const UObject* WorldContext, UPARAM(ref) const FEntityTemplate& Template)
 {
-	if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject))
+	if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext))
 	{
 		if (FMassEntityManager* EntityManager = MassAPI->GetEntityManager())
 		{
@@ -641,11 +638,11 @@ FEntityTemplateData UMassAPIFuncLib::GetTemplateData(const UObject* WorldContext
 	return FEntityTemplateData();
 }
 
-FEntityTemplateData UMassAPIFuncLib::Conv_TemplateToTemplateData(const UObject* WorldContextObject, UPARAM(ref) const FEntityTemplate& Template)
+FEntityTemplateData UMassAPIFuncLib::Conv_TemplateToTemplateData(const UObject* WorldContext, UPARAM(ref) const FEntityTemplate& Template)
 {
 	// This is the auto-cast conversion function
 	// It simply calls the existing GetTemplateData function
-	return GetTemplateData(WorldContextObject, Template);
+	return GetTemplateData(WorldContext, Template);
 }
 
 bool UMassAPIFuncLib::IsEmpty_TemplateData(UPARAM(ref) const FEntityTemplateData& TemplateData)
@@ -740,11 +737,11 @@ FEntityTemplate UMassAPIFuncLib::SnapshotEntityToTemplate(FMassEntityManager& En
 	return Result;
 }
 
-FEntityTemplate UMassAPIFuncLib::MakeTemplateDataFromEntity(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, bool& bSuccess)
+FEntityTemplate UMassAPIFuncLib::MakeTemplateDataFromEntity(const UObject* WorldContext, const FEntityHandle& EntityHandle, bool& bSuccess)
 {
 	bSuccess = false;
 
-	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject);
+	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext);
 	if (!MassAPI)
 	{
 		UE_LOG(LogMassBlueprintAPI, Warning, TEXT("MakeTemplateDataFromEntity: MassAPISubsystem unavailable."));
@@ -768,11 +765,11 @@ FEntityTemplate UMassAPIFuncLib::MakeTemplateDataFromEntity(const UObject* World
 	return SnapshotEntityToTemplate(*Manager, EntityHandle);
 }
 
-TArray<FEntityTemplate> UMassAPIFuncLib::MakeTemplateDataFromEntities(const UObject* WorldContextObject, const TArray<FEntityHandle>& EntityHandles)
+TArray<FEntityTemplate> UMassAPIFuncLib::MakeTemplateDataFromEntities(const UObject* WorldContext, const TArray<FEntityHandle>& EntityHandles)
 {
 	TArray<FEntityTemplate> Results;
 
-	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject);
+	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext);
 	if (!MassAPI)
 	{
 		UE_LOG(LogMassBlueprintAPI, Warning, TEXT("MakeTemplateDataFromEntities: MassAPISubsystem unavailable."));
@@ -845,20 +842,20 @@ FVector4f UMassAPIFuncLib::Conv_Vector4ToVector4f(FVector4 InVector4)
 
 //———————— Set.Fragment.Entity (Unified) ———————————————————————————————————————
 
-void UMassAPIFuncLib::SetFragment_Entity_Unified(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType, const FGenericStruct& InFragment, const bool bDeferred, bool& bSuccess, FOnMassDeferredFinished OnFinished)
+void UMassAPIFuncLib::SetFragment_Entity_Unified(const UObject* WorldContext, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType, const FGenericStruct& InFragment, const bool bDeferred, bool& bSuccess, FOnMassDeferredFinished OnFinished)
 {
 	checkNoEntry();
 }
 
 // [CHANGED] Signature now uses Value for OnFinished
-void UMassAPIFuncLib::Generic_SetFragment_Entity_Unified(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType, const void* InFragmentPtr, bool bDeferred, bool& bSuccess, FOnMassDeferredFinished OnFinished)
+void UMassAPIFuncLib::Generic_SetFragment_Entity_Unified(const UObject* WorldContext, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType, const void* InFragmentPtr, bool bDeferred, bool& bSuccess, FOnMassDeferredFinished OnFinished)
 {
 	bSuccess = false;
 
 	// ... (Validation Checks) ...
 	if (!FragmentType || !InFragmentPtr) return;
 
-	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject);
+	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext);
 	if (!MassAPI || !MassAPI->IsValid(EntityHandle)) return;
 
 	FMassEntityManager& EntityManager = *MassAPI->GetEntityManager();
@@ -939,7 +936,7 @@ void UMassAPIFuncLib::Generic_SetFragment_Entity_Unified(const UObject* WorldCon
 
 DEFINE_FUNCTION(UMassAPIFuncLib::execSetFragment_Entity_Unified)
 {
-	P_GET_OBJECT(UObject, WorldContextObject);
+	P_GET_OBJECT(UObject, WorldContext);
 	P_GET_STRUCT_REF(FEntityHandle, EntityHandle);
 	P_GET_OBJECT(UScriptStruct, FragmentType);
 
@@ -962,18 +959,18 @@ DEFINE_FUNCTION(UMassAPIFuncLib::execSetFragment_Entity_Unified)
 	bSuccess = false;
 
 	P_NATIVE_BEGIN
-		Generic_SetFragment_Entity_Unified(WorldContextObject, EntityHandle, FragmentType, InFragmentPtr, bDeferred, bSuccess, OnFinished);
+		Generic_SetFragment_Entity_Unified(WorldContext, EntityHandle, FragmentType, InFragmentPtr, bDeferred, bSuccess, OnFinished);
 	P_NATIVE_END
 }
 
 //———————— Set.Fragment.Template (Unified) —————————————————————————————————————
 
-void UMassAPIFuncLib::SetFragment_Template_Unified(const UObject* WorldContextObject, UPARAM(ref) FEntityTemplateData& TemplateData, UScriptStruct* FragmentType, const FGenericStruct& InFragment)
+void UMassAPIFuncLib::SetFragment_Template_Unified(const UObject* WorldContext, UPARAM(ref) FEntityTemplateData& TemplateData, UScriptStruct* FragmentType, const FGenericStruct& InFragment)
 {
 	checkNoEntry();
 }
 
-void UMassAPIFuncLib::Generic_SetFragment_Template_Unified(const UObject* WorldContextObject, UPARAM(ref) FEntityTemplateData& TemplateData, UScriptStruct* FragmentType, const void* InFragmentPtr)
+void UMassAPIFuncLib::Generic_SetFragment_Template_Unified(const UObject* WorldContext, UPARAM(ref) FEntityTemplateData& TemplateData, UScriptStruct* FragmentType, const void* InFragmentPtr)
 {
 	if (!FragmentType)
 	{
@@ -1052,7 +1049,7 @@ void UMassAPIFuncLib::Generic_SetFragment_Template_Unified(const UObject* WorldC
 			for (const FConstSharedStruct& C : SharedValues.GetConstSharedFragments()) { NewData->AddConstSharedFragment(C); }
 
 			// Add New Shared
-			if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject))
+			if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext))
 			{
 				const FSharedStruct& NewStruct = MassAPI->GetEntityManager()->GetOrCreateSharedFragment(*FragmentType, static_cast<const uint8*>(InFragmentPtr));
 				NewData->AddSharedFragment(NewStruct);
@@ -1074,7 +1071,7 @@ void UMassAPIFuncLib::Generic_SetFragment_Template_Unified(const UObject* WorldC
 			}
 
 			// Add New Const Shared
-			if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject))
+			if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext))
 			{
 				const FConstSharedStruct& NewStruct = MassAPI->GetEntityManager()->GetOrCreateConstSharedFragment(*FragmentType, static_cast<const uint8*>(InFragmentPtr));
 				NewData->AddConstSharedFragment(NewStruct);
@@ -1095,7 +1092,7 @@ void UMassAPIFuncLib::Generic_SetFragment_Template_Unified(const UObject* WorldC
 		}
 		else if (FragmentType->IsChildOf(FMassSharedFragment::StaticStruct()))
 		{
-			if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject))
+			if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext))
 			{
 				const FSharedStruct& NewStruct = MassAPI->GetEntityManager()->GetOrCreateSharedFragment(*FragmentType, static_cast<const uint8*>(InFragmentPtr));
 				NewData->AddSharedFragment(NewStruct);
@@ -1103,7 +1100,7 @@ void UMassAPIFuncLib::Generic_SetFragment_Template_Unified(const UObject* WorldC
 		}
 		else if (FragmentType->IsChildOf(FMassConstSharedFragment::StaticStruct()))
 		{
-			if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject))
+			if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext))
 			{
 				const FConstSharedStruct& NewStruct = MassAPI->GetEntityManager()->GetOrCreateConstSharedFragment(*FragmentType, static_cast<const uint8*>(InFragmentPtr));
 				NewData->AddConstSharedFragment(NewStruct);
@@ -1121,7 +1118,7 @@ void UMassAPIFuncLib::Generic_SetFragment_Template_Unified(const UObject* WorldC
 
 DEFINE_FUNCTION(UMassAPIFuncLib::execSetFragment_Template_Unified)
 {
-	P_GET_OBJECT(UObject, WorldContextObject);
+	P_GET_OBJECT(UObject, WorldContext);
 	P_GET_STRUCT_REF(FEntityTemplateData, TemplateData);
 	P_GET_OBJECT(UScriptStruct, FragmentType);
 
@@ -1130,23 +1127,23 @@ DEFINE_FUNCTION(UMassAPIFuncLib::execSetFragment_Template_Unified)
 	P_FINISH;
 
 	P_NATIVE_BEGIN
-		Generic_SetFragment_Template_Unified(WorldContextObject, TemplateData, FragmentType, InFragmentPtr);
+		Generic_SetFragment_Template_Unified(WorldContext, TemplateData, FragmentType, InFragmentPtr);
 	P_NATIVE_END
 }
 
 //———————— Get.Fragment.Entity (Unified) ———————————————————————————————————————
 
-void UMassAPIFuncLib::GetFragment_Entity_Unified(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType, FGenericStruct& OutFragment, bool& bSuccess)
+void UMassAPIFuncLib::GetFragment_Entity_Unified(const UObject* WorldContext, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType, FGenericStruct& OutFragment, bool& bSuccess)
 {
 	checkNoEntry();
 }
 
-void UMassAPIFuncLib::Generic_GetFragment_Entity_Unified(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType, void* OutFragmentPtr, bool& bSuccess)
+void UMassAPIFuncLib::Generic_GetFragment_Entity_Unified(const UObject* WorldContext, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType, void* OutFragmentPtr, bool& bSuccess)
 {
 	bSuccess = false;
 
 	// 1. Validations
-	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject);
+	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext);
 	if (!MassAPI)
 	{
 		UE_LOG(LogMassBlueprintAPI, Warning, TEXT("GetFragment_Entity: MassAPISubsystem unavailable."));
@@ -1218,7 +1215,7 @@ void UMassAPIFuncLib::Generic_GetFragment_Entity_Unified(const UObject* WorldCon
 
 DEFINE_FUNCTION(UMassAPIFuncLib::execGetFragment_Entity_Unified)
 {
-	P_GET_OBJECT(UObject, WorldContextObject);
+	P_GET_OBJECT(UObject, WorldContext);
 	P_GET_STRUCT_REF(FEntityHandle, EntityHandle);
 	P_GET_OBJECT(UScriptStruct, FragmentType);
 
@@ -1235,7 +1232,7 @@ DEFINE_FUNCTION(UMassAPIFuncLib::execGetFragment_Entity_Unified)
 	bSuccess = false;
 
 	P_NATIVE_BEGIN
-		Generic_GetFragment_Entity_Unified(WorldContextObject, EntityHandle, FragmentType, OutFragmentPtr, bSuccess);
+		Generic_GetFragment_Entity_Unified(WorldContext, EntityHandle, FragmentType, OutFragmentPtr, bSuccess);
 	P_NATIVE_END
 }
 
@@ -1341,7 +1338,7 @@ DEFINE_FUNCTION(UMassAPIFuncLib::execGetFragment_Template_Unified)
 
 //———————— Remove.Fragment.Entity (Unified) ————————————————————————————————————
 
-bool UMassAPIFuncLib::RemoveFragment_Entity_Unified(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType, bool bDeferred, FOnMassDeferredFinished OnFinished)
+bool UMassAPIFuncLib::RemoveFragment_Entity_Unified(const UObject* WorldContext, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType, bool bDeferred, FOnMassDeferredFinished OnFinished)
 {
 	if (!FragmentType)
 	{
@@ -1349,7 +1346,7 @@ bool UMassAPIFuncLib::RemoveFragment_Entity_Unified(const UObject* WorldContextO
 		return false;
 	}
 
-	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject);
+	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext);
 	if (!MassAPI || !MassAPI->IsValid(EntityHandle))
 	{
 		return false;
@@ -1426,7 +1423,7 @@ bool UMassAPIFuncLib::RemoveFragment_Entity_Unified(const UObject* WorldContextO
 
 //———————— Remove.Fragment.Template (Unified) ——————————————————————————————————
 
-void UMassAPIFuncLib::RemoveFragment_Template_Unified(const UObject* WorldContextObject, UPARAM(ref) FEntityTemplateData& TemplateData, UScriptStruct* FragmentType)
+void UMassAPIFuncLib::RemoveFragment_Template_Unified(const UObject* WorldContext, UPARAM(ref) FEntityTemplateData& TemplateData, UScriptStruct* FragmentType)
 {
 	if (!FragmentType)
 	{
@@ -1523,7 +1520,7 @@ void UMassAPIFuncLib::RemoveFragment_Template_Unified(const UObject* WorldContex
 
 //———————— Has.Fragment.Entity —————————————————————————————————————————————————
 
-bool UMassAPIFuncLib::HasFragment_Entity_Unified(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType)
+bool UMassAPIFuncLib::HasFragment_Entity_Unified(const UObject* WorldContext, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType)
 {
 	if (!FragmentType)
 	{
@@ -1531,7 +1528,7 @@ bool UMassAPIFuncLib::HasFragment_Entity_Unified(const UObject* WorldContextObje
 		return false;
 	}
 
-	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject);
+	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext);
 	if (!MassAPI)
 	{
 		UE_LOG(LogMassBlueprintAPI, Warning, TEXT("HasFragment_Entity: MassAPISubsystem not found"));
@@ -1626,9 +1623,9 @@ bool UMassAPIFuncLib::HasFragment_Template_Unified(UPARAM(ref) const FEntityTemp
 
 //———————— Add.Tag.Entity																									————
 
-void UMassAPIFuncLib::AddTag_Entity(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UScriptStruct* TagType, bool bDeferred, FOnMassDeferredFinished OnFinished)
+void UMassAPIFuncLib::AddTag_Entity(const UObject* WorldContext, const FEntityHandle& EntityHandle, UScriptStruct* TagType, bool bDeferred, FOnMassDeferredFinished OnFinished)
 {
-	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject);
+	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext);
 	if (!MassAPI || !MassAPI->IsValid(EntityHandle) || !TagType) return;
 
 	if (!TagType->IsChildOf(FMassTag::StaticStruct())) return;
@@ -1666,9 +1663,9 @@ void UMassAPIFuncLib::AddTag_Template(UPARAM(ref) FEntityTemplateData& TemplateD
 
 //———————— Remove.Tag.Entity																								————
 
-void UMassAPIFuncLib::RemoveTag_Entity(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UScriptStruct* TagType, bool bDeferred, FOnMassDeferredFinished OnFinished)
+void UMassAPIFuncLib::RemoveTag_Entity(const UObject* WorldContext, const FEntityHandle& EntityHandle, UScriptStruct* TagType, bool bDeferred, FOnMassDeferredFinished OnFinished)
 {
-	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject);
+	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext);
 	if (!MassAPI || !MassAPI->IsValid(EntityHandle) || !TagType) return;
 
 	if (!TagType->IsChildOf(FMassTag::StaticStruct())) return;
@@ -1706,9 +1703,9 @@ void UMassAPIFuncLib::RemoveTag_Template(UPARAM(ref) FEntityTemplateData& Templa
 
 //———————— Has.Tag.Entity																									————
 
-bool UMassAPIFuncLib::HasTag_Entity(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UScriptStruct* TagType)
+bool UMassAPIFuncLib::HasTag_Entity(const UObject* WorldContext, const FEntityHandle& EntityHandle, UScriptStruct* TagType)
 {
-	if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject))
+	if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext))
 	{
 		return MassAPI->HasTag(EntityHandle, TagType);
 	}
@@ -1733,9 +1730,9 @@ bool UMassAPIFuncLib::HasTag_Template(UPARAM(ref) const FEntityTemplateData& Tem
 
 //———————— Set.Flag																									————
 
-bool UMassAPIFuncLib::SetFlag_Entity(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, EEntityFlags FlagToSet, bool bDeferred, FOnMassDeferredFinished OnFinished)
+bool UMassAPIFuncLib::SetFlag_Entity(const UObject* WorldContext, const FEntityHandle& EntityHandle, EEntityFlags FlagToSet, bool bDeferred, FOnMassDeferredFinished OnFinished)
 {
-	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject);
+	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext);
 	if (!MassAPI || !MassAPI->IsValid(EntityHandle)) return false;
 	if (FlagToSet >= EEntityFlags::EEntityFlags_MAX) return false;
 
@@ -1764,7 +1761,7 @@ bool UMassAPIFuncLib::SetFlag_Entity(const UObject* WorldContextObject, const FE
 
 //———————— Set.Flag.Template																						————
 
-void UMassAPIFuncLib::SetFlag_Template(const UObject* WorldContextObject, UPARAM(ref) FEntityTemplateData& TemplateData, EEntityFlags FlagToSet)
+void UMassAPIFuncLib::SetFlag_Template(const UObject* WorldContext, UPARAM(ref) FEntityTemplateData& TemplateData, EEntityFlags FlagToSet)
 {
 	if (FlagToSet >= EEntityFlags::EEntityFlags_MAX)
 	{
@@ -1794,14 +1791,14 @@ void UMassAPIFuncLib::SetFlag_Template(const UObject* WorldContextObject, UPARAM
 	TempFlagFragment.SetFlag(FlagToSet);
 
 	// 3. Write the modified fragment back to the template
-	Generic_SetFragment_Template_Unified(WorldContextObject, TemplateData, FEntityFlagFragment::StaticStruct(), &TempFlagFragment);
+	Generic_SetFragment_Template_Unified(WorldContext, TemplateData, FEntityFlagFragment::StaticStruct(), &TempFlagFragment);
 }
 
 //———————— Get.Flags																								————
 
-int64 UMassAPIFuncLib::GetFlag_Entity(const UObject* WorldContextObject, const FEntityHandle& EntityHandle)
+int64 UMassAPIFuncLib::GetFlag_Entity(const UObject* WorldContext, const FEntityHandle& EntityHandle)
 {
-	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject);
+	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext);
 	if (!MassAPI)
 	{
 		return 0;
@@ -1832,9 +1829,9 @@ int64 UMassAPIFuncLib::GetFlag_Template(UPARAM(ref) const FEntityTemplateData& T
 
 //———————— Clear.Flag																								————
 
-bool UMassAPIFuncLib::ClearFlag_Entity(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, EEntityFlags FlagToClear, bool bDeferred, FOnMassDeferredFinished OnFinished)
+bool UMassAPIFuncLib::ClearFlag_Entity(const UObject* WorldContext, const FEntityHandle& EntityHandle, EEntityFlags FlagToClear, bool bDeferred, FOnMassDeferredFinished OnFinished)
 {
-	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject);
+	UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext);
 	if (!MassAPI || !MassAPI->IsValid(EntityHandle)) return false;
 	if (FlagToClear >= EEntityFlags::EEntityFlags_MAX) return false;
 
@@ -1863,7 +1860,7 @@ bool UMassAPIFuncLib::ClearFlag_Entity(const UObject* WorldContextObject, const 
 
 //———————— Clear.Flag.Template																						————
 
-void UMassAPIFuncLib::ClearFlag_Template(const UObject* WorldContextObject, UPARAM(ref) FEntityTemplateData& TemplateData, EEntityFlags FlagToClear)
+void UMassAPIFuncLib::ClearFlag_Template(const UObject* WorldContext, UPARAM(ref) FEntityTemplateData& TemplateData, EEntityFlags FlagToClear)
 {
 	if (FlagToClear >= EEntityFlags::EEntityFlags_MAX)
 	{
@@ -1893,14 +1890,14 @@ void UMassAPIFuncLib::ClearFlag_Template(const UObject* WorldContextObject, UPAR
 	TempFlagFragment.ClearFlag(FlagToClear);
 
 	// 3. Write the modified fragment back to the template
-	Generic_SetFragment_Template_Unified(WorldContextObject, TemplateData, FEntityFlagFragment::StaticStruct(), &TempFlagFragment);
+	Generic_SetFragment_Template_Unified(WorldContext, TemplateData, FEntityFlagFragment::StaticStruct(), &TempFlagFragment);
 }
 
 //———————— Has.Flag																									————
 
-bool UMassAPIFuncLib::HasFlag_Entity(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, EEntityFlags FlagToTest)
+bool UMassAPIFuncLib::HasFlag_Entity(const UObject* WorldContext, const FEntityHandle& EntityHandle, EEntityFlags FlagToTest)
 {
-	if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContextObject))
+	if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext))
 	{
 		return MassAPI->HasEntityFlag(EntityHandle, FlagToTest);
 	}
@@ -1952,11 +1949,11 @@ static bool LookupFlagByName(FName FlagName, EEntityFlags& OutFlag)
 	return true;
 }
 
-bool UMassAPIFuncLib::HasFlag_EntityByName(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, FName FlagName)
+bool UMassAPIFuncLib::HasFlag_EntityByName(const UObject* WorldContext, const FEntityHandle& EntityHandle, FName FlagName)
 {
 	EEntityFlags Flag;
 	if (!LookupFlagByName(FlagName, Flag)) return false;
-	return HasFlag_Entity(WorldContextObject, EntityHandle, Flag);
+	return HasFlag_Entity(WorldContext, EntityHandle, Flag);
 }
 
 bool UMassAPIFuncLib::HasFlag_TemplateByName(UPARAM(ref) const FEntityTemplateData& TemplateData, FName FlagName)
@@ -1966,32 +1963,32 @@ bool UMassAPIFuncLib::HasFlag_TemplateByName(UPARAM(ref) const FEntityTemplateDa
 	return HasFlag_Template(TemplateData, Flag);
 }
 
-bool UMassAPIFuncLib::SetFlag_EntityByName(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, FName FlagName, bool bDeferred, FOnMassDeferredFinished OnFinished)
+bool UMassAPIFuncLib::SetFlag_EntityByName(const UObject* WorldContext, const FEntityHandle& EntityHandle, FName FlagName, bool bDeferred, FOnMassDeferredFinished OnFinished)
 {
 	EEntityFlags Flag;
 	if (!LookupFlagByName(FlagName, Flag)) return false;
-	return SetFlag_Entity(WorldContextObject, EntityHandle, Flag, bDeferred, OnFinished);
+	return SetFlag_Entity(WorldContext, EntityHandle, Flag, bDeferred, OnFinished);
 }
 
-void UMassAPIFuncLib::SetFlag_TemplateByName(const UObject* WorldContextObject, UPARAM(ref) FEntityTemplateData& TemplateData, FName FlagName)
+void UMassAPIFuncLib::SetFlag_TemplateByName(const UObject* WorldContext, UPARAM(ref) FEntityTemplateData& TemplateData, FName FlagName)
 {
 	EEntityFlags Flag;
 	if (!LookupFlagByName(FlagName, Flag)) return;
-	SetFlag_Template(WorldContextObject, TemplateData, Flag);
+	SetFlag_Template(WorldContext, TemplateData, Flag);
 }
 
-bool UMassAPIFuncLib::ClearFlag_EntityByName(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, FName FlagName, bool bDeferred, FOnMassDeferredFinished OnFinished)
+bool UMassAPIFuncLib::ClearFlag_EntityByName(const UObject* WorldContext, const FEntityHandle& EntityHandle, FName FlagName, bool bDeferred, FOnMassDeferredFinished OnFinished)
 {
 	EEntityFlags Flag;
 	if (!LookupFlagByName(FlagName, Flag)) return false;
-	return ClearFlag_Entity(WorldContextObject, EntityHandle, Flag, bDeferred, OnFinished);
+	return ClearFlag_Entity(WorldContext, EntityHandle, Flag, bDeferred, OnFinished);
 }
 
-void UMassAPIFuncLib::ClearFlag_TemplateByName(const UObject* WorldContextObject, UPARAM(ref) FEntityTemplateData& TemplateData, FName FlagName)
+void UMassAPIFuncLib::ClearFlag_TemplateByName(const UObject* WorldContext, UPARAM(ref) FEntityTemplateData& TemplateData, FName FlagName)
 {
 	EEntityFlags Flag;
 	if (!LookupFlagByName(FlagName, Flag)) return;
-	ClearFlag_Template(WorldContextObject, TemplateData, Flag);
+	ClearFlag_Template(WorldContext, TemplateData, Flag);
 }
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
@@ -2000,17 +1997,17 @@ void UMassAPIFuncLib::ClearFlag_TemplateByName(const UObject* WorldContextObject
 
 //———————————————————Tag Ops
 
-bool UMassAPIFuncLib::HasTag(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UScriptStruct* TagType)
+bool UMassAPIFuncLib::HasTag(const UObject* WorldContext, const FEntityHandle& EntityHandle, UScriptStruct* TagType)
 {
 	if (!TagType || !TagType->IsChildOf(FMassTag::StaticStruct()))
 	{
 		UE_LOG(LogMassBlueprintAPI, Warning, TEXT("HasTag: Type '%s' is not a child of FMassTag."), TagType ? *TagType->GetName() : TEXT("Null"));
 		return false;
 	}
-	return HasTag_Entity(WorldContextObject, EntityHandle, TagType);
+	return HasTag_Entity(WorldContext, EntityHandle, TagType);
 }
 
-void UMassAPIFuncLib::AddTag(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UScriptStruct* TagType)
+void UMassAPIFuncLib::AddTag(const UObject* WorldContext, const FEntityHandle& EntityHandle, UScriptStruct* TagType)
 {
 	if (!TagType || !TagType->IsChildOf(FMassTag::StaticStruct()))
 	{
@@ -2018,10 +2015,10 @@ void UMassAPIFuncLib::AddTag(const UObject* WorldContextObject, const FEntityHan
 		return;
 	}
 	FOnMassDeferredFinished NoCallback;
-	AddTag_Entity(WorldContextObject, EntityHandle, TagType, false, NoCallback);
+	AddTag_Entity(WorldContext, EntityHandle, TagType, false, NoCallback);
 }
 
-void UMassAPIFuncLib::RemoveTag(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UScriptStruct* TagType)
+void UMassAPIFuncLib::RemoveTag(const UObject* WorldContext, const FEntityHandle& EntityHandle, UScriptStruct* TagType)
 {
 	if (!TagType || !TagType->IsChildOf(FMassTag::StaticStruct()))
 	{
@@ -2029,7 +2026,7 @@ void UMassAPIFuncLib::RemoveTag(const UObject* WorldContextObject, const FEntity
 		return;
 	}
 	FOnMassDeferredFinished NoCallback;
-	RemoveTag_Entity(WorldContextObject, EntityHandle, TagType, false, NoCallback);
+	RemoveTag_Entity(WorldContext, EntityHandle, TagType, false, NoCallback);
 }
 
 bool UMassAPIFuncLib::HasTag_TemplateData(UPARAM(ref) const FEntityTemplateData& TemplateData, UScriptStruct* TagType)
@@ -2064,17 +2061,17 @@ void UMassAPIFuncLib::RemoveTag_TemplateData(UPARAM(ref) FEntityTemplateData& Te
 
 //———————————————————Fragment Ops
 
-bool UMassAPIFuncLib::HasFragment(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType)
+bool UMassAPIFuncLib::HasFragment(const UObject* WorldContext, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType)
 {
 	if (!FragmentType || !FragmentType->IsChildOf(FMassFragment::StaticStruct()))
 	{
 		UE_LOG(LogMassBlueprintAPI, Warning, TEXT("HasFragment: Type '%s' is not a child of FMassFragment."), FragmentType ? *FragmentType->GetName() : TEXT("Null"));
 		return false;
 	}
-	return HasFragment_Entity_Unified(WorldContextObject, EntityHandle, FragmentType);
+	return HasFragment_Entity_Unified(WorldContext, EntityHandle, FragmentType);
 }
 
-bool UMassAPIFuncLib::RemoveFragment(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType)
+bool UMassAPIFuncLib::RemoveFragment(const UObject* WorldContext, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType)
 {
 	if (!FragmentType || !FragmentType->IsChildOf(FMassFragment::StaticStruct()))
 	{
@@ -2082,17 +2079,17 @@ bool UMassAPIFuncLib::RemoveFragment(const UObject* WorldContextObject, const FE
 		return false;
 	}
 	FOnMassDeferredFinished NoCallback;
-	return RemoveFragment_Entity_Unified(WorldContextObject, EntityHandle, FragmentType, false, NoCallback);
+	return RemoveFragment_Entity_Unified(WorldContext, EntityHandle, FragmentType, false, NoCallback);
 }
 
-void UMassAPIFuncLib::GetFragment(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType, FGenericStruct& OutFragment, bool& bSuccess)
+void UMassAPIFuncLib::GetFragment(const UObject* WorldContext, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType, FGenericStruct& OutFragment, bool& bSuccess)
 {
 	checkNoEntry();
 }
 
 DEFINE_FUNCTION(UMassAPIFuncLib::execGetFragment)
 {
-	P_GET_OBJECT(UObject, WorldContextObject);
+	P_GET_OBJECT(UObject, WorldContext);
 	P_GET_STRUCT_REF(FEntityHandle, EntityHandle);
 	P_GET_OBJECT(UScriptStruct, FragmentType);
 
@@ -2115,18 +2112,18 @@ DEFINE_FUNCTION(UMassAPIFuncLib::execGetFragment)
 	bSuccess = false;
 
 	P_NATIVE_BEGIN
-		Generic_GetFragment_Entity_Unified(WorldContextObject, EntityHandle, FragmentType, OutFragmentPtr, bSuccess);
+		Generic_GetFragment_Entity_Unified(WorldContext, EntityHandle, FragmentType, OutFragmentPtr, bSuccess);
 	P_NATIVE_END
 }
 
-void UMassAPIFuncLib::SetFragment(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType, const FGenericStruct& InFragment, bool& bSuccess)
+void UMassAPIFuncLib::SetFragment(const UObject* WorldContext, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType, const FGenericStruct& InFragment, bool& bSuccess)
 {
 	checkNoEntry();
 }
 
 DEFINE_FUNCTION(UMassAPIFuncLib::execSetFragment)
 {
-	P_GET_OBJECT(UObject, WorldContextObject);
+	P_GET_OBJECT(UObject, WorldContext);
 	P_GET_STRUCT_REF(FEntityHandle, EntityHandle);
 	P_GET_OBJECT(UScriptStruct, FragmentType);
 
@@ -2146,7 +2143,7 @@ DEFINE_FUNCTION(UMassAPIFuncLib::execSetFragment)
 	FOnMassDeferredFinished NoCallback;
 
 	P_NATIVE_BEGIN
-		Generic_SetFragment_Entity_Unified(WorldContextObject, EntityHandle, FragmentType, InFragmentPtr, false, bSuccess, NoCallback);
+		Generic_SetFragment_Entity_Unified(WorldContext, EntityHandle, FragmentType, InFragmentPtr, false, bSuccess, NoCallback);
 	P_NATIVE_END
 }
 
@@ -2227,7 +2224,7 @@ DEFINE_FUNCTION(UMassAPIFuncLib::execSetFragmentInTemplate)
 
 // Missing HasSharedFragment
 
-bool UMassAPIFuncLib::RemoveSharedFragment(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType)
+bool UMassAPIFuncLib::RemoveSharedFragment(const UObject* WorldContext, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType)
 {
 	if (!FragmentType || !FragmentType->IsChildOf(FMassSharedFragment::StaticStruct()))
 	{
@@ -2235,17 +2232,17 @@ bool UMassAPIFuncLib::RemoveSharedFragment(const UObject* WorldContextObject, co
 		return false;
 	}
 	FOnMassDeferredFinished NoCallback;
-	return RemoveFragment_Entity_Unified(WorldContextObject, EntityHandle, FragmentType, false, NoCallback);
+	return RemoveFragment_Entity_Unified(WorldContext, EntityHandle, FragmentType, false, NoCallback);
 }
 
-void UMassAPIFuncLib::GetSharedFragment(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType, FGenericStruct& OutFragment, bool& bSuccess)
+void UMassAPIFuncLib::GetSharedFragment(const UObject* WorldContext, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType, FGenericStruct& OutFragment, bool& bSuccess)
 {
 	checkNoEntry();
 }
 
 DEFINE_FUNCTION(UMassAPIFuncLib::execGetSharedFragment)
 {
-	P_GET_OBJECT(UObject, WorldContextObject);
+	P_GET_OBJECT(UObject, WorldContext);
 	P_GET_STRUCT_REF(FEntityHandle, EntityHandle);
 	P_GET_OBJECT(UScriptStruct, FragmentType);
 	Stack.StepCompiledIn<FStructProperty>(nullptr);
@@ -2263,18 +2260,18 @@ DEFINE_FUNCTION(UMassAPIFuncLib::execGetSharedFragment)
 	if (OutFragmentPtr) FragmentType->InitializeStruct(OutFragmentPtr);
 	bSuccess = false;
 	P_NATIVE_BEGIN
-		Generic_GetFragment_Entity_Unified(WorldContextObject, EntityHandle, FragmentType, OutFragmentPtr, bSuccess);
+		Generic_GetFragment_Entity_Unified(WorldContext, EntityHandle, FragmentType, OutFragmentPtr, bSuccess);
 	P_NATIVE_END
 }
 
-void UMassAPIFuncLib::SetSharedFragment(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType, const FGenericStruct& InFragment, bool& bSuccess)
+void UMassAPIFuncLib::SetSharedFragment(const UObject* WorldContext, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType, const FGenericStruct& InFragment, bool& bSuccess)
 {
 	checkNoEntry();
 }
 
 DEFINE_FUNCTION(UMassAPIFuncLib::execSetSharedFragment)
 {
-	P_GET_OBJECT(UObject, WorldContextObject);
+	P_GET_OBJECT(UObject, WorldContext);
 	P_GET_STRUCT_REF(FEntityHandle, EntityHandle);
 	P_GET_OBJECT(UScriptStruct, FragmentType);
 	Stack.StepCompiledIn<FStructProperty>(nullptr);
@@ -2293,32 +2290,32 @@ DEFINE_FUNCTION(UMassAPIFuncLib::execSetSharedFragment)
 	FOnMassDeferredFinished NoCallback;
 
 	P_NATIVE_BEGIN
-		Generic_SetFragment_Entity_Unified(WorldContextObject, EntityHandle, FragmentType, InFragmentPtr, false, bSuccess, NoCallback);
+		Generic_SetFragment_Entity_Unified(WorldContext, EntityHandle, FragmentType, InFragmentPtr, false, bSuccess, NoCallback);
 	P_NATIVE_END
 }
 
 // Missing HasSharedFragmentInTemplate
 
-void UMassAPIFuncLib::RemoveSharedFragmentInTemplate(const UObject* WorldContextObject, UPARAM(ref) FEntityTemplateData& TemplateData, UScriptStruct* FragmentType)
+void UMassAPIFuncLib::RemoveSharedFragmentInTemplate(const UObject* WorldContext, UPARAM(ref) FEntityTemplateData& TemplateData, UScriptStruct* FragmentType)
 {
 	if (!FragmentType || !FragmentType->IsChildOf(FMassSharedFragment::StaticStruct()))
 	{
 		UE_LOG(LogMassBlueprintAPI, Warning, TEXT("RemoveSharedFragmentInTemplate: Type '%s' is not a child of FMassSharedFragment."), FragmentType ? *FragmentType->GetName() : TEXT("Null"));
 		return;
 	}
-	RemoveFragment_Template_Unified(WorldContextObject, TemplateData, FragmentType);
+	RemoveFragment_Template_Unified(WorldContext, TemplateData, FragmentType);
 }
 
 // Missing GetSharedFragmentInTemplate
 
-void UMassAPIFuncLib::SetSharedFragmentInTemplate(const UObject* WorldContextObject, UPARAM(ref)FEntityTemplateData& TemplateData, UScriptStruct* FragmentType, const FGenericStruct& InFragment)
+void UMassAPIFuncLib::SetSharedFragmentInTemplate(const UObject* WorldContext, UPARAM(ref)FEntityTemplateData& TemplateData, UScriptStruct* FragmentType, const FGenericStruct& InFragment)
 {
 	checkNoEntry();
 }
 
 DEFINE_FUNCTION(UMassAPIFuncLib::execSetSharedFragmentInTemplate)
 {
-	P_GET_OBJECT(UObject, WorldContextObject);
+	P_GET_OBJECT(UObject, WorldContext);
 	P_GET_STRUCT_REF(FEntityTemplateData, TemplateData);
 	P_GET_OBJECT(UScriptStruct, FragmentType);
 	Stack.StepCompiledIn<FStructProperty>(nullptr);
@@ -2332,7 +2329,7 @@ DEFINE_FUNCTION(UMassAPIFuncLib::execSetSharedFragmentInTemplate)
 	}
 
 	P_NATIVE_BEGIN
-		Generic_SetFragment_Template_Unified(WorldContextObject, TemplateData, FragmentType, InFragmentPtr);
+		Generic_SetFragment_Template_Unified(WorldContext, TemplateData, FragmentType, InFragmentPtr);
 	P_NATIVE_END
 }
 
@@ -2341,7 +2338,7 @@ DEFINE_FUNCTION(UMassAPIFuncLib::execSetSharedFragmentInTemplate)
 
 // Missing HasConstSharedFragment
 
-bool UMassAPIFuncLib::RemoveConstSharedFragment(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType)
+bool UMassAPIFuncLib::RemoveConstSharedFragment(const UObject* WorldContext, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType)
 {
 	if (!FragmentType || !FragmentType->IsChildOf(FMassConstSharedFragment::StaticStruct()))
 	{
@@ -2349,17 +2346,17 @@ bool UMassAPIFuncLib::RemoveConstSharedFragment(const UObject* WorldContextObjec
 		return false;
 	}
 	FOnMassDeferredFinished NoCallback;
-	return RemoveFragment_Entity_Unified(WorldContextObject, EntityHandle, FragmentType, false, NoCallback);
+	return RemoveFragment_Entity_Unified(WorldContext, EntityHandle, FragmentType, false, NoCallback);
 }
 
-void UMassAPIFuncLib::GetConstSharedFragment(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType, FGenericStruct& OutFragment, bool& bSuccess)
+void UMassAPIFuncLib::GetConstSharedFragment(const UObject* WorldContext, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType, FGenericStruct& OutFragment, bool& bSuccess)
 {
 	checkNoEntry();
 }
 
 DEFINE_FUNCTION(UMassAPIFuncLib::execGetConstSharedFragment)
 {
-	P_GET_OBJECT(UObject, WorldContextObject);
+	P_GET_OBJECT(UObject, WorldContext);
 	P_GET_STRUCT_REF(FEntityHandle, EntityHandle);
 	P_GET_OBJECT(UScriptStruct, FragmentType);
 	Stack.StepCompiledIn<FStructProperty>(nullptr);
@@ -2377,18 +2374,18 @@ DEFINE_FUNCTION(UMassAPIFuncLib::execGetConstSharedFragment)
 	if (OutFragmentPtr) FragmentType->InitializeStruct(OutFragmentPtr);
 	bSuccess = false;
 	P_NATIVE_BEGIN
-		Generic_GetFragment_Entity_Unified(WorldContextObject, EntityHandle, FragmentType, OutFragmentPtr, bSuccess);
+		Generic_GetFragment_Entity_Unified(WorldContext, EntityHandle, FragmentType, OutFragmentPtr, bSuccess);
 	P_NATIVE_END
 }
 
-void UMassAPIFuncLib::SetConstSharedFragment(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType, const FGenericStruct& InFragment, bool& bSuccess)
+void UMassAPIFuncLib::SetConstSharedFragment(const UObject* WorldContext, const FEntityHandle& EntityHandle, UScriptStruct* FragmentType, const FGenericStruct& InFragment, bool& bSuccess)
 {
 	checkNoEntry();
 }
 
 DEFINE_FUNCTION(UMassAPIFuncLib::execSetConstSharedFragment)
 {
-	P_GET_OBJECT(UObject, WorldContextObject);
+	P_GET_OBJECT(UObject, WorldContext);
 	P_GET_STRUCT_REF(FEntityHandle, EntityHandle);
 	P_GET_OBJECT(UScriptStruct, FragmentType);
 	Stack.StepCompiledIn<FStructProperty>(nullptr);
@@ -2407,32 +2404,32 @@ DEFINE_FUNCTION(UMassAPIFuncLib::execSetConstSharedFragment)
 	FOnMassDeferredFinished NoCallback;
 
 	P_NATIVE_BEGIN
-		Generic_SetFragment_Entity_Unified(WorldContextObject, EntityHandle, FragmentType, InFragmentPtr, false, bSuccess, NoCallback);
+		Generic_SetFragment_Entity_Unified(WorldContext, EntityHandle, FragmentType, InFragmentPtr, false, bSuccess, NoCallback);
 	P_NATIVE_END
 }
 
 // Missing HasSharedFragmentInTemplate
 
-void UMassAPIFuncLib::RemoveConstSharedFragmentInTemplate(const UObject* WorldContextObject, UPARAM(ref) FEntityTemplateData& TemplateData, UScriptStruct* FragmentType)
+void UMassAPIFuncLib::RemoveConstSharedFragmentInTemplate(const UObject* WorldContext, UPARAM(ref) FEntityTemplateData& TemplateData, UScriptStruct* FragmentType)
 {
 	if (!FragmentType || !FragmentType->IsChildOf(FMassConstSharedFragment::StaticStruct()))
 	{
 		UE_LOG(LogMassBlueprintAPI, Warning, TEXT("RemoveConstSharedFragmentInTemplate: Type '%s' is not a child of FMassConstSharedFragment."), FragmentType ? *FragmentType->GetName() : TEXT("Null"));
 		return;
 	}
-	RemoveFragment_Template_Unified(WorldContextObject, TemplateData, FragmentType);
+	RemoveFragment_Template_Unified(WorldContext, TemplateData, FragmentType);
 }
 
 // Missing GetSharedFragmentInTemplate
 
-void UMassAPIFuncLib::SetConstSharedFragmentInTemplate(const UObject* WorldContextObject, UPARAM(ref) FEntityTemplateData& TemplateData, UScriptStruct* FragmentType, const FGenericStruct& InFragment)
+void UMassAPIFuncLib::SetConstSharedFragmentInTemplate(const UObject* WorldContext, UPARAM(ref) FEntityTemplateData& TemplateData, UScriptStruct* FragmentType, const FGenericStruct& InFragment)
 {
 	checkNoEntry();
 }
 
 DEFINE_FUNCTION(UMassAPIFuncLib::execSetConstSharedFragmentInTemplate)
 {
-	P_GET_OBJECT(UObject, WorldContextObject);
+	P_GET_OBJECT(UObject, WorldContext);
 	P_GET_STRUCT_REF(FEntityTemplateData, TemplateData);
 	P_GET_OBJECT(UScriptStruct, FragmentType);
 	Stack.StepCompiledIn<FStructProperty>(nullptr);
@@ -2446,25 +2443,25 @@ DEFINE_FUNCTION(UMassAPIFuncLib::execSetConstSharedFragmentInTemplate)
 	}
 
 	P_NATIVE_BEGIN
-		Generic_SetFragment_Template_Unified(WorldContextObject, TemplateData, FragmentType, InFragmentPtr);
+		Generic_SetFragment_Template_Unified(WorldContext, TemplateData, FragmentType, InFragmentPtr);
 	P_NATIVE_END
 }
 
 //———————————————————Flag Ops
 
-bool UMassAPIFuncLib::HasEntityFlag(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, EEntityFlags FlagToTest)
+bool UMassAPIFuncLib::HasEntityFlag(const UObject* WorldContext, const FEntityHandle& EntityHandle, EEntityFlags FlagToTest)
 {
-	return HasFlag_Entity(WorldContextObject, EntityHandle, FlagToTest);
+	return HasFlag_Entity(WorldContext, EntityHandle, FlagToTest);
 }
 
-bool UMassAPIFuncLib::ClearEntityFlag(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, EEntityFlags FlagToClear)
+bool UMassAPIFuncLib::ClearEntityFlag(const UObject* WorldContext, const FEntityHandle& EntityHandle, EEntityFlags FlagToClear)
 {
-	return ClearFlag_Entity(WorldContextObject, EntityHandle, FlagToClear, false, FOnMassDeferredFinished());
+	return ClearFlag_Entity(WorldContext, EntityHandle, FlagToClear, false, FOnMassDeferredFinished());
 }
 
-bool UMassAPIFuncLib::SetEntityFlag(const UObject* WorldContextObject, const FEntityHandle& EntityHandle, EEntityFlags FlagToSet)
+bool UMassAPIFuncLib::SetEntityFlag(const UObject* WorldContext, const FEntityHandle& EntityHandle, EEntityFlags FlagToSet)
 {
-	return SetFlag_Entity(WorldContextObject, EntityHandle, FlagToSet, false, FOnMassDeferredFinished());
+	return SetFlag_Entity(WorldContext, EntityHandle, FlagToSet, false, FOnMassDeferredFinished());
 }
 
 bool UMassAPIFuncLib::HasTemplateFlag(UPARAM(ref) const FEntityTemplateData& TemplateData, EEntityFlags FlagToTest)
