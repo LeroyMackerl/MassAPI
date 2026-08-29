@@ -10,6 +10,7 @@
 #include "Slate/SStructPicker.h"
 #include "MassEntityTypes.h"
 #include "MassAPIFlagSettings.h"
+#include "MassAPIVersion.h"
 #include "EdGraph/EdGraphPin.h"
 #include "EdGraph/EdGraphSchema.h"
 #include "Widgets/Text/STextBlock.h"
@@ -317,15 +318,21 @@ bool FMassFragmentStructFilter::IsAllowedMassFragmentType(const UScriptStruct* I
 	static const UScriptStruct* MassFragmentStruct = FMassFragment::StaticStruct();
 	static const UScriptStruct* MassChunkFragmentStruct = FMassChunkFragment::StaticStruct();
 	static const UScriptStruct* MassSharedFragmentStruct = FMassSharedFragment::StaticStruct();
+#if MASSAPI_ENGINE_AT_LEAST(5, 5)
 	static const UScriptStruct* MassConstSharedFragmentStruct = FMassConstSharedFragment::StaticStruct();
+#endif
 
 	// Check whether it inherits from one of these 4 Fragment types | 检查是否继承自这 4 种 Fragment 类型之一
 	const bool bIsMassFragment = InFragment->IsChildOf(MassFragmentStruct);
 	const bool bIsChunkFragment = InFragment->IsChildOf(MassChunkFragmentStruct);
 	const bool bIsSharedFragment = InFragment->IsChildOf(MassSharedFragmentStruct);
+#if MASSAPI_ENGINE_AT_LEAST(5, 5)
 	const bool bIsConstSharedFragment = InFragment->IsChildOf(MassConstSharedFragmentStruct);
-
 	return bIsMassFragment || bIsChunkFragment || bIsSharedFragment || bIsConstSharedFragment;
+#else
+	// 5.4: no engine const-shared type exists. | 5.4 无引擎常量共享类型。
+	return bIsMassFragment || bIsChunkFragment || bIsSharedFragment;
+#endif
 }
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————

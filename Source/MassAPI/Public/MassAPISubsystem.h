@@ -18,9 +18,85 @@
 #include "MassCommands.h"
 #include "MassCommandBuffer.h"
 #include "MassExecutionContext.h"
+// TStatId moved between stats headers across versions — 5.6+: StatsSystemTypes.h,
+// 5.4/5.5: Stats.h. | TStatId 跨版本搬家 —— 5.6+ 在 StatsSystemTypes.h，5.4/5.5 在 Stats.h。
+#if MASSAPI_ENGINE_AT_LEAST(5, 6)
 #include "Stats/StatsSystemTypes.h"
+#else
+#include "Stats/Stats.h"
+#endif
 #include "Subsystems/SubsystemCollection.h"
 #include "MassAPIVersion.h"
+
+//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// Initial-fragment-value application, version-portable | 初值应用，跨版本可移植
+// SetEntityFragmentValues/BatchSetEntityFragmentValues are 5.6+; ≤5.5 falls back
+// to per-fragment struct copies through the public GetFragmentDataStruct path.
+// | 单/批量赋值 API 为 5.6+；≤5.5 退化为经公共 GetFragmentDataStruct 的逐片段拷贝。
+//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+namespace MassAPIImpl
+{
+	inline void ApplyInitialFragmentValues(FMassEntityManager& Manager, const FMassEntityHandle& Entity, TConstArrayView<FInstancedStruct> Instances)
+	{
+#if MASSAPI_ENGINE_AT_LEAST(5, 6)
+		Manager.SetEntityFragmentValues(Entity, Instances);
+#else
+		for (const FInstancedStruct& Inst : Instances)
+		{
+			FStructView Data = Manager.GetFragmentDataStruct(Entity, Inst.GetScriptStruct());
+			if (Data.GetScriptStruct() != nullptr)
+			{
+				Inst.GetScriptStruct()->CopyScriptStruct(Data.GetMemory(), Inst.GetMemory());
+			}
+		}
+#endif
+	}
+
+	// Matching-entity enumeration, version-portable | 匹配实体枚举，跨版本可移植
+	// GetMatchingEntityHandles() is 5.6+; ≤5.5 walks the query's chunks through
+	// a local execution context. | 句柄收集为 5.6+；≤5.5 经本地执行上下文遍历查询块。
+	inline TArray<FMassEntityHandle> CollectMatchingHandles(FMassEntityQuery& Query, FMassEntityManager& Manager)
+	{
+#if MASSAPI_ENGINE_AT_LEAST(5, 6)
+		return Query.GetMatchingEntityHandles();
+#else
+		TArray<FMassEntityHandle> Matches;
+		FMassExecutionContext Ctx(Manager, 0.f, false);
+		Query.ForEachEntityChunk(Manager, Ctx, [&Matches](FMassExecutionContext& C)
+		{
+			const int32 Num = C.GetNumEntities();
+			for (int32 i = 0; i < Num; ++i)
+			{
+				Matches.Add(C.GetEntity(i));
+			}
+		});
+		return Matches;
+#endif
+	}
+
+	inline int32 GetNumMatchingEntities(FMassEntityQuery& Query, FMassEntityManager& Manager)
+	{
+#if MASSAPI_ENGINE_AT_LEAST(5, 6)
+		return Query.GetNumMatchingEntities();
+#else
+		return Query.GetNumMatchingEntities(Manager);
+#endif
+	}
+
+	inline void ApplyInitialFragmentValuesBatch(FMassEntityManager& Manager, TConstArrayView<FMassEntityHandle> Entities, TConstArrayView<FInstancedStruct> Instances)
+	{
+#if MASSAPI_ENGINE_AT_LEAST(5, 6)
+		TArray<FMassArchetypeEntityCollection> EntityCollections;
+		UE::Mass::Utils::CreateEntityCollections(Manager, Entities, FMassArchetypeEntityCollection::NoDuplicates, EntityCollections);
+		Manager.BatchSetEntityFragmentValues(EntityCollections, Instances);
+#else
+		for (const FMassEntityHandle& Entity : Entities)
+		{
+			ApplyInitialFragmentValues(Manager, Entity, Instances);
+		}
+#endif
+	}
+}
 
 #include "MassAPISubsystem.generated.h"
 
@@ -313,6 +389,7 @@ public:
 	// Build entities using a template
 	TArray<FMassEntityHandle> BuildEntities(int32 Quantity, FMassEntityTemplateData& TemplateData) const;
 
+#if MASSAPI_ENGINE_AT_LEAST(5, 5)
 	/**
 	 * Pull a const-shared fragment value back out of a FMassEntityTemplateData.
 	 * Useful when caching values from a template at spawn-time without going through
@@ -335,6 +412,7 @@ public:
 		}
 		return nullptr;
 	}
+#endif // MASSAPI_ENGINE_AT_LEAST(5, 5)
 
 	/**
 	 * Pull a (mutable) shared fragment value back out of a FMassEntityTemplateData.
@@ -355,6 +433,7 @@ public:
 		return nullptr;
 	}
 
+#if MASSAPI_ENGINE_AT_LEAST(5, 5)
 	/**
 	 * Replace (or add) a const-shared fragment of type T inside a FMassEntityTemplateData.
 	 * Rebuilds the template from scratch, copying every tag / fragment / shared
@@ -375,14 +454,14 @@ public:
 		NewData.SetTemplateName(Template.GetTemplateName());
 
 		// Tags
-		Template.GetTags().ExportTypes([&NewData](const UScriptStruct* TagType)
+		MassAPIImpl::ExportTypes(Template.GetTags(), [&NewData](const UScriptStruct* TagType)
 		{
 			TEMPLATE_ADD_TAG(NewData, TagType);
 			return true;
 		});
 
 		// Fragments — composition + initial values
-		Template.GetCompositionDescriptor().GET_FRAGMENTS.ExportTypes([&NewData](const UScriptStruct* Type)
+		MassAPIImpl::ExportTypes(Template.GetCompositionDescriptor().GET_FRAGMENTS, [&NewData](const UScriptStruct* Type)
 		{
 			TEMPLATE_ADD_FRAGMENT(NewData, Type);
 			return true;
@@ -414,6 +493,7 @@ public:
 
 		Template = MoveTemp(NewData);
 	}
+#endif // MASSAPI_ENGINE_AT_LEAST(5, 5)
 
 	/**
 	 * Spawn entities with mixed tags, fragments, and shared fragments
@@ -473,15 +553,15 @@ public:
 					{
 						BIT_SET_ADD(SharedFragments, ArgType::StaticStruct());
 						// Create or get the shared fragment instance
-						const FSharedStruct& SharedStruct = Manager->GetOrCreateSharedFragment(Forward<decltype(Arg)>(Arg));
-						SharedFragmentValues.Add(SharedStruct);
+						const FSharedStruct& SharedStruct = MASSAPI_GET_OR_CREATE_SHARED(Manager, Forward<decltype(Arg)>(Arg));
+						MASSAPI_SHARED_VALUES_ADD_MUTABLE(SharedFragmentValues, SharedStruct);
 					}
 					else if constexpr (UE::Mass::CConstSharedFragment<ArgType>)
 					{
 						BIT_SET_ADD(ConstSharedFragments, ArgType::StaticStruct());
 						// Create or get the const shared fragment instance
 						const FConstSharedStruct& ConstSharedStruct = Manager->GetOrCreateConstSharedFragment(Forward<decltype(Arg)>(Arg));
-						SharedFragmentValues.Add(ConstSharedStruct);
+						MASSAPI_SHARED_VALUES_ADD_CONST(SharedFragmentValues, ConstSharedStruct);
 					}
 					else
 					{
@@ -494,7 +574,9 @@ public:
 			(ProcessArg(Forward<TArgs>(Args)), ...);
 		}
 
-		// Create the composition descriptor
+		// Create the composition descriptor — 5.4's constructor takes 4 bit sets
+		// (no const-shared). | 构造组合描述符 —— 5.4 的构造为 4 位集（无常量共享）。
+#if MASSAPI_ENGINE_AT_LEAST(5, 5)
 		FMassArchetypeCompositionDescriptor Composition
 		(
 			MoveTemp(Fragments),
@@ -503,6 +585,15 @@ public:
 			MoveTemp(SharedFragments),
 			MoveTemp(ConstSharedFragments)
 		);
+#else
+		FMassArchetypeCompositionDescriptor Composition
+		(
+			MoveTemp(Fragments),
+			MoveTemp(Tags),
+			FMassChunkFragmentBitSet(),
+			MoveTemp(SharedFragments)
+		);
+#endif
 
 		// Create the archetype
 		FMassArchetypeHandle ArchetypeHandle = Manager->CreateArchetype(Composition);
@@ -533,7 +624,12 @@ public:
 			);
 
 			// Apply initial fragment values to all spawned entities
+#if MASSAPI_ENGINE_AT_LEAST(5, 6)
 			Manager->BatchSetEntityFragmentValues(EntityCollections, FragmentInstances);
+#else
+			// ≤5.5: no batch-value API — per-entity struct copies. | 无批量赋值 API —— 逐实体结构体拷贝。
+			MassAPIImpl::ApplyInitialFragmentValuesBatch(*Manager, SpawnedEntities, FragmentInstances);
+#endif
 		}
 
 		return SpawnedEntities;
@@ -838,6 +934,8 @@ public:
 		return CONTAINS_T_SHARED(Composition, T);
 	}
 
+	#if MASSAPI_ENGINE_AT_LEAST(5, 5)
+	// UE 5.4: engine const-shared API unavailable — function compiled out. | 5.4 无引擎常量共享 API —— 函数编出。
 	/**
 	 * Check if entity has a specific const shared fragment type using its UScriptStruct.
 	 * @param EntityHandle The entity to check.
@@ -881,6 +979,7 @@ public:
 		const FMassArchetypeCompositionDescriptor& Composition = Manager->GetArchetypeComposition(Archetype);
 		return CONTAINS_T_CONST_SHARED(Composition, T);
 	}
+	#endif // const-shared (5.5+)
 
 	/**
 	 * Get fragment data by value (copy)
@@ -996,6 +1095,8 @@ public:
 		return *SharedFragmentPtr;
 	}
 
+	#if MASSAPI_ENGINE_AT_LEAST(5, 5)
+	// UE 5.4: engine const-shared API unavailable — function compiled out. | 5.4 无引擎常量共享 API —— 函数编出。
 	/**
 	 * Get const shared fragment data by value (copy)
 	 * @param EntityHandle The entity to get const shared fragment from
@@ -1052,6 +1153,7 @@ public:
 
 		return *ConstSharedFragmentPtr;
 	}
+	#endif // const-shared (5.5+)
 
 	/**
 	 * Add a tag to the entity
@@ -1196,10 +1298,19 @@ public:
 		FMassEntityManager* Manager = GetEntityManager();
 		checkf(Manager, TEXT("EntityManager is not available for GetSharedFragmentRef"));
 
-		const FSharedStruct& SharedStruct = Manager->GetOrCreateSharedFragment(SharedFragmentValue);
+		const FSharedStruct& SharedStruct = MASSAPI_GET_OR_CREATE_SHARED(Manager, SharedFragmentValue);
+#if MASSAPI_ENGINE_AT_LEAST(5, 6)
 		return Manager->AddSharedFragmentToEntity(EntityHandle, SharedStruct);
+#else
+		// ≤5.5: entity-level shared-fragment addition does not exist in the engine.
+		// | ≤5.5 引擎无实体级共享片段添加。
+		UE_LOG(LogTemp, Warning, TEXT("AddSharedFragment(entity): not supported on UE 5.4/5.5 — shared fragments must be provided at build/template time"));
+		return false;
+#endif
 	}
 
+	#if MASSAPI_ENGINE_AT_LEAST(5, 5)
+	// UE 5.4: engine const-shared API unavailable — function compiled out. | 5.4 无引擎常量共享 API —— 函数编出。
 	/**
 	 * Add a const shared fragment to an entity immediately
 	 * @param EntityHandle The entity to add the const shared fragment to
@@ -1216,8 +1327,14 @@ public:
 		checkf(Manager, TEXT("EntityManager is not available for AddConstSharedFragment"));
 
 		const FConstSharedStruct& ConstSharedStruct = Manager->GetOrCreateConstSharedFragment(ConstSharedFragmentValue);
+#if MASSAPI_ENGINE_AT_LEAST(5, 6)
 		return Manager->AddConstSharedFragmentToEntity(EntityHandle, ConstSharedStruct);
+#else
+		// ≤5.5: entity-level const-shared addition does not exist either. | ≤5.5 亦无实体级常量共享添加。
+		return false;
+#endif
 	}
+	#endif // const-shared (5.5+)
 
 	/**
 	 * Remove a tag from the entity
@@ -1349,6 +1466,8 @@ public:
 		return ENTITY_MANAGER_REMOVE_SHARED(Manager, EntityHandle, SharedFragmentType);
 	}
 
+	#if MASSAPI_ENGINE_AT_LEAST(5, 5)
+	// UE 5.4: engine const-shared API unavailable — function compiled out. | 5.4 无引擎常量共享 API —— 函数编出。
 	/**
 	 * Remove a const shared fragment from the entity
 	 * @param EntityHandle The entity to remove const shared fragment from
@@ -1380,6 +1499,7 @@ public:
 		if (UNLIKELY(!ConstSharedFragmentType) || !ConstSharedFragmentType->IsChildOf(FMassConstSharedFragment::StaticStruct())) return false;
 		return ENTITY_MANAGER_REMOVE_CONST_SHARED(Manager, EntityHandle, ConstSharedFragmentType);
 	}
+	#endif // const-shared (5.5+)
 
 	/**
 	 * Deferred swap tags using execution context
@@ -1417,7 +1537,7 @@ public:
 	{
 		static_assert(UE::Mass::CTag<T>, "T must be a valid tag type inheriting from FMassTag");
 		bool bFound = false;
-		Tmpl.GetTags().ExportTypes([&bFound](const UScriptStruct* Type) {
+		MassAPIImpl::ExportTypes(Tmpl.GetTags(), [&bFound](const UScriptStruct* Type) {
 			if (Type == T::StaticStruct()) { bFound = true; return false; }
 			return true;
 		});
@@ -1448,6 +1568,7 @@ public:
 		return CONTAINS_T_SHARED(Tmpl.GetCompositionDescriptor(), T);
 	}
 
+#if MASSAPI_ENGINE_AT_LEAST(5, 5)
 	/** Check if template data contains a specific const shared fragment type | 检查模板数据是否包含特定常量共享片段类型 */
 	template<typename T>
 	FORCEINLINE static bool HasConstSharedFragment(const FMassEntityTemplateData& Tmpl)
@@ -1455,6 +1576,7 @@ public:
 		static_assert(UE::Mass::CConstSharedFragment<T>, "T must be a valid const shared fragment type inheriting from FMassConstSharedFragment");
 		return CONTAINS_T_CONST_SHARED(Tmpl.GetCompositionDescriptor(), T);
 	}
+#endif // MASSAPI_ENGINE_AT_LEAST(5, 5)
 
 	//=== Get — value retrieval | 值获取 ==================================================
 
@@ -1512,6 +1634,7 @@ public:
 		return FindSharedFragmentInTemplate<T>(Tmpl);
 	}
 
+#if MASSAPI_ENGINE_AT_LEAST(5, 5)
 	/** Get const shared fragment value by copy from template data | 从模板数据获取常量共享片段值（拷贝） */
 	template<typename T>
 	FORCEINLINE static T GetConstSharedFragment(const FMassEntityTemplateData& Tmpl)
@@ -1521,7 +1644,10 @@ public:
 		checkf(Ptr, TEXT("Template does not contain const shared fragment '%s'."), *T::StaticStruct()->GetName());
 		return *Ptr;
 	}
+#endif // MASSAPI_ENGINE_AT_LEAST(5, 5)
 
+	#if MASSAPI_ENGINE_AT_LEAST(5, 5)
+	// UE 5.4: engine const-shared API unavailable — function compiled out. | 5.4 无引擎常量共享 API —— 函数编出。
 	/** Get const pointer to const shared fragment in template data, nullptr if not found | 获取模板数据中常量共享片段的常量指针，未找到则返回 nullptr */
 	template<typename T>
 	FORCEINLINE static const T* GetConstSharedFragmentPtr(const FMassEntityTemplateData& Tmpl)
@@ -1529,6 +1655,7 @@ public:
 		static_assert(UE::Mass::CConstSharedFragment<T>, "T must be a valid const shared fragment type inheriting from FMassConstSharedFragment");
 		return FindConstSharedFragmentInTemplate<T>(Tmpl);
 	}
+	#endif // const-shared (5.5+)
 
 	//=== Set — add or overwrite | 添加或覆盖 =============================================
 
@@ -1556,18 +1683,20 @@ public:
 		// copy-on-write: rebuild template, skip old T, add new value | 写时复制：重建模板，跳过旧 T，添加新值
 		FMassEntityTemplateData NewData;
 		NewData.SetTemplateName(Tmpl.GetTemplateName());
-		Tmpl.GetTags().ExportTypes([&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_TAG(NewData, Type); return true; });
-		Tmpl.GetCompositionDescriptor().GET_FRAGMENTS.ExportTypes([&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_FRAGMENT(NewData, Type); return true; });
+		MassAPIImpl::ExportTypes(Tmpl.GetTags(), [&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_TAG(NewData, Type); return true; });
+		MassAPIImpl::ExportTypes(Tmpl.GetCompositionDescriptor().GET_FRAGMENTS, [&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_FRAGMENT(NewData, Type); return true; });
 		for (const FInstancedStruct& Frag : Tmpl.GetInitialFragmentValues()) { NewData.AddFragment(FConstStructView(Frag)); }
 		for (const FSharedStruct& S : Tmpl.GetSharedFragmentValues().GetSharedFragments())
 		{
 			if (S.GetScriptStruct() != T::StaticStruct()) NewData.AddSharedFragment(S);
 		}
 		for (const FConstSharedStruct& C : Tmpl.GetSharedFragmentValues().GetConstSharedFragments()) { NewData.AddConstSharedFragment(C); }
-		NewData.AddSharedFragment(Mgr.GetOrCreateSharedFragment(Value));
+		NewData.AddSharedFragment(MASSAPI_GET_OR_CREATE_SHARED(Mgr, Value));
 		Tmpl = MoveTemp(NewData);
 	}
 
+	#if MASSAPI_ENGINE_AT_LEAST(5, 5)
+	// UE 5.4: engine const-shared API unavailable — function compiled out. | 5.4 无引擎常量共享 API —— 函数编出。
 	/** Set const shared fragment value in template data (removes old if exists, then adds new) | 在模板数据中设置常量共享片段值（移除旧的然后添加新的） */
 	template<typename T>
 	FORCEINLINE static void SetConstSharedFragment(FMassEntityTemplateData& Tmpl, const T& Value, FMassEntityManager& Mgr)
@@ -1575,8 +1704,8 @@ public:
 		static_assert(UE::Mass::CConstSharedFragment<T>, "T must be a valid const shared fragment type inheriting from FMassConstSharedFragment");
 		FMassEntityTemplateData NewData;
 		NewData.SetTemplateName(Tmpl.GetTemplateName());
-		Tmpl.GetTags().ExportTypes([&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_TAG(NewData, Type); return true; });
-		Tmpl.GetCompositionDescriptor().GET_FRAGMENTS.ExportTypes([&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_FRAGMENT(NewData, Type); return true; });
+		MassAPIImpl::ExportTypes(Tmpl.GetTags(), [&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_TAG(NewData, Type); return true; });
+		MassAPIImpl::ExportTypes(Tmpl.GetCompositionDescriptor().GET_FRAGMENTS, [&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_FRAGMENT(NewData, Type); return true; });
 		for (const FInstancedStruct& Frag : Tmpl.GetInitialFragmentValues()) { NewData.AddFragment(FConstStructView(Frag)); }
 		for (const FSharedStruct& S : Tmpl.GetSharedFragmentValues().GetSharedFragments()) { NewData.AddSharedFragment(S); }
 		for (const FConstSharedStruct& C : Tmpl.GetSharedFragmentValues().GetConstSharedFragments())
@@ -1586,6 +1715,7 @@ public:
 		NewData.AddConstSharedFragment(Mgr.GetOrCreateConstSharedFragment(Value));
 		Tmpl = MoveTemp(NewData);
 	}
+	#endif // const-shared (5.5+)
 
 	//=== Add — append new (no-op if already exists) | 追加新的（已存在则无操作）=============
 
@@ -1619,9 +1749,11 @@ public:
 	FORCEINLINE static void AddSharedFragment(FMassEntityTemplateData& Tmpl, const T& Value, FMassEntityManager& Mgr)
 	{
 		static_assert(UE::Mass::CSharedFragment<T>, "T must be a valid shared fragment type inheriting from FMassSharedFragment");
-		Tmpl.AddSharedFragment(Mgr.GetOrCreateSharedFragment(Value));
+		Tmpl.AddSharedFragment(MASSAPI_GET_OR_CREATE_SHARED(Mgr, Value));
 	}
 
+	#if MASSAPI_ENGINE_AT_LEAST(5, 5)
+	// UE 5.4: engine const-shared API unavailable — function compiled out. | 5.4 无引擎常量共享 API —— 函数编出。
 	/** Add a const shared fragment to template data | 向模板数据添加常量共享片段 */
 	template<typename T>
 	FORCEINLINE static void AddConstSharedFragment(FMassEntityTemplateData& Tmpl, const T& Value, FMassEntityManager& Mgr)
@@ -1629,6 +1761,7 @@ public:
 		static_assert(UE::Mass::CConstSharedFragment<T>, "T must be a valid const shared fragment type inheriting from FMassConstSharedFragment");
 		Tmpl.AddConstSharedFragment(Mgr.GetOrCreateConstSharedFragment(Value));
 	}
+	#endif // const-shared (5.5+)
 
 	//=== Remove — copy-on-write exclude | 写时复制排除 ====================================
 
@@ -1639,11 +1772,11 @@ public:
 		static_assert(UE::Mass::CTag<T>, "T must be a valid tag type inheriting from FMassTag");
 		FMassEntityTemplateData NewData;
 		NewData.SetTemplateName(Tmpl.GetTemplateName());
-		Tmpl.GetTags().ExportTypes([&NewData](const UScriptStruct* Type) {
+		MassAPIImpl::ExportTypes(Tmpl.GetTags(), [&NewData](const UScriptStruct* Type) {
 			if (Type != T::StaticStruct()) TEMPLATE_ADD_TAG(NewData, Type);
 			return true;
 		});
-		Tmpl.GetCompositionDescriptor().GET_FRAGMENTS.ExportTypes([&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_FRAGMENT(NewData, Type); return true; });
+		MassAPIImpl::ExportTypes(Tmpl.GetCompositionDescriptor().GET_FRAGMENTS, [&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_FRAGMENT(NewData, Type); return true; });
 		for (const FInstancedStruct& Frag : Tmpl.GetInitialFragmentValues()) { NewData.AddFragment(FConstStructView(Frag)); }
 		for (const FSharedStruct& S : Tmpl.GetSharedFragmentValues().GetSharedFragments()) { NewData.AddSharedFragment(S); }
 		for (const FConstSharedStruct& C : Tmpl.GetSharedFragmentValues().GetConstSharedFragments()) { NewData.AddConstSharedFragment(C); }
@@ -1657,8 +1790,8 @@ public:
 		static_assert(UE::Mass::CFragment<T>, "T must be a valid fragment type inheriting from FMassFragment");
 		FMassEntityTemplateData NewData;
 		NewData.SetTemplateName(Tmpl.GetTemplateName());
-		Tmpl.GetTags().ExportTypes([&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_TAG(NewData, Type); return true; });
-		Tmpl.GetCompositionDescriptor().GET_FRAGMENTS.ExportTypes([&NewData](const UScriptStruct* Type) {
+		MassAPIImpl::ExportTypes(Tmpl.GetTags(), [&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_TAG(NewData, Type); return true; });
+		MassAPIImpl::ExportTypes(Tmpl.GetCompositionDescriptor().GET_FRAGMENTS, [&NewData](const UScriptStruct* Type) {
 			if (Type != T::StaticStruct()) TEMPLATE_ADD_FRAGMENT(NewData, Type);
 			return true;
 		});
@@ -1678,8 +1811,8 @@ public:
 		static_assert(UE::Mass::CSharedFragment<T>, "T must be a valid shared fragment type inheriting from FMassSharedFragment");
 		FMassEntityTemplateData NewData;
 		NewData.SetTemplateName(Tmpl.GetTemplateName());
-		Tmpl.GetTags().ExportTypes([&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_TAG(NewData, Type); return true; });
-		Tmpl.GetCompositionDescriptor().GET_FRAGMENTS.ExportTypes([&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_FRAGMENT(NewData, Type); return true; });
+		MassAPIImpl::ExportTypes(Tmpl.GetTags(), [&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_TAG(NewData, Type); return true; });
+		MassAPIImpl::ExportTypes(Tmpl.GetCompositionDescriptor().GET_FRAGMENTS, [&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_FRAGMENT(NewData, Type); return true; });
 		for (const FInstancedStruct& Frag : Tmpl.GetInitialFragmentValues()) { NewData.AddFragment(FConstStructView(Frag)); }
 		for (const FSharedStruct& S : Tmpl.GetSharedFragmentValues().GetSharedFragments())
 		{
@@ -1689,6 +1822,8 @@ public:
 		Tmpl = MoveTemp(NewData);
 	}
 
+	#if MASSAPI_ENGINE_AT_LEAST(5, 5)
+	// UE 5.4: engine const-shared API unavailable — function compiled out. | 5.4 无引擎常量共享 API —— 函数编出。
 	/** Remove a const shared fragment from template data | 从模板数据移除常量共享片段 */
 	template<typename T>
 	FORCEINLINE static void RemoveConstSharedFragment(FMassEntityTemplateData& Tmpl)
@@ -1696,8 +1831,8 @@ public:
 		static_assert(UE::Mass::CConstSharedFragment<T>, "T must be a valid const shared fragment type inheriting from FMassConstSharedFragment");
 		FMassEntityTemplateData NewData;
 		NewData.SetTemplateName(Tmpl.GetTemplateName());
-		Tmpl.GetTags().ExportTypes([&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_TAG(NewData, Type); return true; });
-		Tmpl.GetCompositionDescriptor().GET_FRAGMENTS.ExportTypes([&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_FRAGMENT(NewData, Type); return true; });
+		MassAPIImpl::ExportTypes(Tmpl.GetTags(), [&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_TAG(NewData, Type); return true; });
+		MassAPIImpl::ExportTypes(Tmpl.GetCompositionDescriptor().GET_FRAGMENTS, [&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_FRAGMENT(NewData, Type); return true; });
 		for (const FInstancedStruct& Frag : Tmpl.GetInitialFragmentValues()) { NewData.AddFragment(FConstStructView(Frag)); }
 		for (const FSharedStruct& S : Tmpl.GetSharedFragmentValues().GetSharedFragments()) { NewData.AddSharedFragment(S); }
 		for (const FConstSharedStruct& C : Tmpl.GetSharedFragmentValues().GetConstSharedFragments())
@@ -1706,6 +1841,7 @@ public:
 		}
 		Tmpl = MoveTemp(NewData);
 	}
+	#endif // const-shared (5.5+)
 
 	//=== Merge — variadic composition merge | 可变参数组合合并 =============================
 
@@ -1739,8 +1875,8 @@ public:
 	{
 		FMassEntityTemplateData NewData;
 		NewData.SetTemplateName(Source.GetTemplateName());
-		Source.GetTags().ExportTypes([&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_TAG(NewData, Type); return true; });
-		Source.GetCompositionDescriptor().GET_FRAGMENTS.ExportTypes([&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_FRAGMENT(NewData, Type); return true; });
+		MassAPIImpl::ExportTypes(Source.GetTags(), [&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_TAG(NewData, Type); return true; });
+		MassAPIImpl::ExportTypes(Source.GetCompositionDescriptor().GET_FRAGMENTS, [&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_FRAGMENT(NewData, Type); return true; });
 		for (const FInstancedStruct& Frag : Source.GetInitialFragmentValues()) { NewData.AddFragment(FConstStructView(Frag)); }
 		for (const FSharedStruct& S : Source.GetSharedFragmentValues().GetSharedFragments()) { NewData.AddSharedFragment(S); }
 		for (const FConstSharedStruct& C : Source.GetSharedFragmentValues().GetConstSharedFragments()) { NewData.AddConstSharedFragment(C); }

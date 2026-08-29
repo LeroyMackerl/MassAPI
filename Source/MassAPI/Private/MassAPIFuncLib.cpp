@@ -180,7 +180,7 @@ FEntityHandle UMassAPIFuncLib::BuildEntityFromTemplateData(const UObject* WorldC
 				// Set initial fragment values
 				if (InitialFragments.Num() > 0)
 				{
-					Manager.SetEntityFragmentValues(ReservedEntity, InitialFragments);
+					MassAPIImpl::ApplyInitialFragmentValues(Manager, ReservedEntity, InitialFragments);
 				}
 
 				// Fire Callback
@@ -217,7 +217,15 @@ TArray<FEntityHandle> UMassAPIFuncLib::BuildEntitiesFromTemplateData(const UObje
 		// 1. Batch reserve entities
 		TArray<FMassEntityHandle> ReservedEntities;
 		ReservedEntities.AddUninitialized(Quantity);
+#if MASSAPI_ENGINE_AT_LEAST(5, 5)
 		Manager->BatchReserveEntities(MakeArrayView(ReservedEntities));
+#else
+		// 5.4 has no batch reserve — loop the singular API. | 5.4 无批量预留 —— 循环单数 API。
+		for (FMassEntityHandle& Entity : ReservedEntities)
+		{
+			Entity = Manager->ReserveEntity();
+		}
+#endif
 
 		// Populate return array
 		BPHandles.Reserve(Quantity);
@@ -250,9 +258,13 @@ TArray<FEntityHandle> UMassAPIFuncLib::BuildEntitiesFromTemplateData(const UObje
 
 				if (InitialFragments.Num() > 0)
 				{
+#if MASSAPI_ENGINE_AT_LEAST(5, 6)
 					TArray<FMassArchetypeEntityCollection> EntityCollections;
 					UE::Mass::Utils::CreateEntityCollections(Manager, ReservedEntities, FMassArchetypeEntityCollection::NoDuplicates, EntityCollections);
 					Manager.BatchSetEntityFragmentValues(EntityCollections, InitialFragments);
+#else
+					MassAPIImpl::ApplyInitialFragmentValuesBatch(Manager, ReservedEntities, InitialFragments);
+#endif
 				}
 
 				// Fire callback for each entity
@@ -307,7 +319,15 @@ TArray<FEntityHandle> UMassAPIFuncLib::BuildEntitiesFromTemplateDataArray(const 
 		// Reserve all entities upfront
 		TArray<FMassEntityHandle> ReservedEntities;
 		ReservedEntities.AddUninitialized(TemplateDatas.Num());
+#if MASSAPI_ENGINE_AT_LEAST(5, 5)
 		Manager->BatchReserveEntities(MakeArrayView(ReservedEntities));
+#else
+		// 5.4 has no batch reserve — loop the singular API. | 5.4 无批量预留 —— 循环单数 API。
+		for (FMassEntityHandle& Entity : ReservedEntities)
+		{
+			Entity = Manager->ReserveEntity();
+		}
+#endif
 
 		for (const FMassEntityHandle& Handle : ReservedEntities)
 		{
@@ -368,7 +388,7 @@ TArray<FEntityHandle> UMassAPIFuncLib::BuildEntitiesFromTemplateDataArray(const 
 
 					if (Capture.InitialFragments.Num() > 0)
 					{
-						Manager.SetEntityFragmentValues(Entity, Capture.InitialFragments);
+						MassAPIImpl::ApplyInitialFragmentValues(Manager, Entity, Capture.InitialFragments);
 					}
 
 					OnFinished.ExecuteIfBound(Entity);
@@ -460,12 +480,12 @@ int32 UMassAPIFuncLib::GetNumMatchingEntities(const UObject* WorldContext, UPARA
 	if (AllFlagsQueryLow == 0 && AnyFlagsQueryLow == 0 && NoneFlagsQueryLow == 0 &&
 		AllFlagsQueryHigh == 0 && AnyFlagsQueryHigh == 0 && NoneFlagsQueryHigh == 0)
 	{
-		return NativeQuery.GetNumMatchingEntities();
+		return MassAPIImpl::GetNumMatchingEntities(NativeQuery, *EntityManager);
 	}
 
 	// 4. Slow Path
 	int32 Count = 0;
-	TArray<FMassEntityHandle> Matches = NativeQuery.GetMatchingEntityHandles();
+	TArray<FMassEntityHandle> Matches = MassAPIImpl::CollectMatchingHandles(NativeQuery, *EntityManager);
 
 	for (const FMassEntityHandle& Handle : Matches)
 	{
@@ -509,7 +529,7 @@ TArray<FEntityHandle> UMassAPIFuncLib::GetMatchingEntities(const UObject* WorldC
 	FMassEntityQuery NativeQuery = Query.GetNativeQuery(EntityManager->AsShared());
 
 	// 2. Execute
-	TArray<FMassEntityHandle> Matches = NativeQuery.GetMatchingEntityHandles();
+	TArray<FMassEntityHandle> Matches = MassAPIImpl::CollectMatchingHandles(NativeQuery, *EntityManager);
 
 	// 3. Flags Logic (Low 0-63)
 	const int64 AllFlagsQueryLow = Query.GetAllFlagsBitmask();
@@ -667,7 +687,7 @@ FEntityTemplate UMassAPIFuncLib::SnapshotEntityToTemplate(FMassEntityManager& En
 	const FMassArchetypeCompositionDescriptor& Composition = EntityManager.GetArchetypeComposition(Archetype);
 
 	// 1. Tags
-	Composition.GET_TAGS.ExportTypes([&](const UScriptStruct* TagType) {
+	MassAPIImpl::ExportTypes(Composition.GET_TAGS, [&](const UScriptStruct* TagType) {
 		FInstancedStruct TagInstance;
 		TagInstance.InitializeAs(TagType);
 		Result.Tags.Add(MoveTemp(TagInstance));
@@ -675,7 +695,7 @@ FEntityTemplate UMassAPIFuncLib::SnapshotEntityToTemplate(FMassEntityManager& En
 	});
 
 	// 2. Fragments (with current values)
-	Composition.GET_FRAGMENTS.ExportTypes([&](const UScriptStruct* FragmentType) {
+	MassAPIImpl::ExportTypes(Composition.GET_FRAGMENTS, [&](const UScriptStruct* FragmentType) {
 		// Skip FEntityFlagFragment - decomposed into Flags array below for round-trip compatibility
 		if (FragmentType == FEntityFlagFragment::StaticStruct())
 		{
@@ -697,7 +717,7 @@ FEntityTemplate UMassAPIFuncLib::SnapshotEntityToTemplate(FMassEntityManager& En
 	});
 
 	// 3. Shared Fragments (with current values)
-	Composition.GET_SHARED_FRAGMENTS.ExportTypes([&](const UScriptStruct* SharedFragType) {
+	MassAPIImpl::ExportTypes(Composition.GET_SHARED_FRAGMENTS, [&](const UScriptStruct* SharedFragType) {
 		FConstStructView SharedView = EntityManager.GetSharedFragmentDataStruct(MassHandle, SharedFragType);
 		if (SharedView.IsValid())
 		{
@@ -708,8 +728,10 @@ FEntityTemplate UMassAPIFuncLib::SnapshotEntityToTemplate(FMassEntityManager& En
 		return true;
 	});
 
+#if MASSAPI_ENGINE_AT_LEAST(5, 5)
+	// 5.4: no const-shared composition member/API — snapshot skips them. | 5.4 无常量共享成员/API —— 快照跳过。
 	// 4. Const Shared Fragments (with current values)
-	Composition.GET_CONST_SHARED_FRAGMENTS.ExportTypes([&](const UScriptStruct* ConstSharedFragType) {
+	MassAPIImpl::ExportTypes(Composition.GET_CONST_SHARED_FRAGMENTS, [&](const UScriptStruct* ConstSharedFragType) {
 		FConstStructView ConstSharedView = EntityManager.GetConstSharedFragmentDataStruct(MassHandle, ConstSharedFragType);
 		if (ConstSharedView.IsValid())
 		{
@@ -719,6 +741,7 @@ FEntityTemplate UMassAPIFuncLib::SnapshotEntityToTemplate(FMassEntityManager& En
 		}
 		return true;
 	});
+#endif
 
 	// 5. Flags - decompose FEntityFlagFragment bitmask into individual EEntityFlags entries
 	const FEntityFlagFragment* FlagFragment = EntityManager.GetFragmentDataPtr<FEntityFlagFragment>(MassHandle);
@@ -884,7 +907,7 @@ void UMassAPIFuncLib::Generic_SetFragment_Entity_Unified(const UObject* WorldCon
 		{
 			if (MassAPI->HasFragment(EntityHandle, FragmentType))
 			{
-				EntityManager.SetEntityFragmentValues(EntityHandle, MakeArrayView(&FragmentInstance, 1));
+				MassAPIImpl::ApplyInitialFragmentValues(EntityManager, EntityHandle, MakeArrayView(&FragmentInstance, 1));
 			}
 			else
 			{
@@ -907,8 +930,13 @@ void UMassAPIFuncLib::Generic_SetFragment_Entity_Unified(const UObject* WorldCon
 			{
 				ENTITY_MANAGER_REMOVE_SHARED(&EntityManager, EntityHandle, FragmentType);
 			}
+#if MASSAPI_ENGINE_AT_LEAST(5, 6)
 			const FSharedStruct& SharedStruct = EntityManager.GetOrCreateSharedFragment(*FragmentType, static_cast<const uint8*>(InFragmentPtr));
 			bSuccess = EntityManager.AddSharedFragmentToEntity(EntityHandle, SharedStruct);
+#else
+			// ≤5.5: raw-memory factory + entity-level shared addition unavailable. | ≤5.5 无内存形工厂与实体级共享添加。
+			bSuccess = false;
+#endif
 		}
 	}
 	else if (FragmentType->IsChildOf(FMassConstSharedFragment::StaticStruct()))
@@ -924,8 +952,13 @@ void UMassAPIFuncLib::Generic_SetFragment_Entity_Unified(const UObject* WorldCon
 			{
 				ENTITY_MANAGER_REMOVE_CONST_SHARED(&EntityManager, EntityHandle, FragmentType);
 			}
+#if MASSAPI_ENGINE_AT_LEAST(5, 6)
 			const FConstSharedStruct& ConstSharedStruct = EntityManager.GetOrCreateConstSharedFragment(*FragmentType, static_cast<const uint8*>(InFragmentPtr));
 			bSuccess = EntityManager.AddConstSharedFragmentToEntity(EntityHandle, ConstSharedStruct);
+#else
+			// ≤5.5: raw-memory factory + entity-level const-shared addition unavailable. | ≤5.5 无内存形工厂与实体级常量共享添加。
+			bSuccess = false;
+#endif
 		}
 	}
 	else
@@ -993,12 +1026,12 @@ void UMassAPIFuncLib::Generic_SetFragment_Template_Unified(const UObject* WorldC
 			if (!Source) return;
 			NewData->SetTemplateName(Source->GetTemplateName());
 
-			Source->GetTags().ExportTypes([&](const UScriptStruct* TagType) {
+			MassAPIImpl::ExportTypes(Source->GetTags(), [&](const UScriptStruct* TagType) {
 				TEMPLATE_ADD_TAG((*NewData), TagType);
 				return true;
 				});
 
-			Source->GetCompositionDescriptor().GET_CHUNK_FRAGMENTS.ExportTypes([&](const UScriptStruct* Type) {
+			MassAPIImpl::ExportTypes(Source->GetCompositionDescriptor().GET_CHUNK_FRAGMENTS, [&](const UScriptStruct* Type) {
 				// Chunk fragments in templates are generally just types, not values
 				return true;
 				});
@@ -1012,7 +1045,7 @@ void UMassAPIFuncLib::Generic_SetFragment_Template_Unified(const UObject* WorldC
 		if (FragmentType->IsChildOf(FMassFragment::StaticStruct()))
 		{
 			// 1. Copy Fragment Types
-			OldData->GetCompositionDescriptor().GET_FRAGMENTS.ExportTypes([&](const UScriptStruct* Type) {
+			MassAPIImpl::ExportTypes(OldData->GetCompositionDescriptor().GET_FRAGMENTS, [&](const UScriptStruct* Type) {
 				TEMPLATE_ADD_FRAGMENT((*NewData), Type);
 				return true;
 				});
@@ -1036,7 +1069,7 @@ void UMassAPIFuncLib::Generic_SetFragment_Template_Unified(const UObject* WorldC
 		else if (FragmentType->IsChildOf(FMassSharedFragment::StaticStruct()))
 		{
 			// Copy regular fragments
-			OldData->GetCompositionDescriptor().GET_FRAGMENTS.ExportTypes([&](const UScriptStruct* Type) { TEMPLATE_ADD_FRAGMENT((*NewData), Type); return true; });
+			MassAPIImpl::ExportTypes(OldData->GetCompositionDescriptor().GET_FRAGMENTS, [&](const UScriptStruct* Type) { TEMPLATE_ADD_FRAGMENT((*NewData), Type); return true; });
 			for (const FInstancedStruct& Fragment : OldData->GetInitialFragmentValues()) { NewData->AddFragment(FConstStructView(Fragment)); }
 
 			// Copy Shared (Skip target)
@@ -1051,14 +1084,19 @@ void UMassAPIFuncLib::Generic_SetFragment_Template_Unified(const UObject* WorldC
 			// Add New Shared
 			if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext))
 			{
+#if MASSAPI_ENGINE_AT_LEAST(5, 6)
 				const FSharedStruct& NewStruct = MassAPI->GetEntityManager()->GetOrCreateSharedFragment(*FragmentType, static_cast<const uint8*>(InFragmentPtr));
+#else
+				// ≤5.5: no raw-memory factory — non-interned copy (dedup degraded). | ≤5.5 无内存形工厂 —— 非驻留拷贝。
+				FSharedStruct NewStruct = FSharedStruct::Make(FragmentType, static_cast<const uint8*>(InFragmentPtr));
+#endif
 				NewData->AddSharedFragment(NewStruct);
 			}
 		}
 		else if (FragmentType->IsChildOf(FMassConstSharedFragment::StaticStruct()))
 		{
 			// Copy regular fragments
-			OldData->GetCompositionDescriptor().GET_FRAGMENTS.ExportTypes([&](const UScriptStruct* Type) { TEMPLATE_ADD_FRAGMENT((*NewData), Type); return true; });
+			MassAPIImpl::ExportTypes(OldData->GetCompositionDescriptor().GET_FRAGMENTS, [&](const UScriptStruct* Type) { TEMPLATE_ADD_FRAGMENT((*NewData), Type); return true; });
 			for (const FInstancedStruct& Fragment : OldData->GetInitialFragmentValues()) { NewData->AddFragment(FConstStructView(Fragment)); }
 
 			// Copy Shared
@@ -1073,7 +1111,11 @@ void UMassAPIFuncLib::Generic_SetFragment_Template_Unified(const UObject* WorldC
 			// Add New Const Shared
 			if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext))
 			{
+#if MASSAPI_ENGINE_AT_LEAST(5, 6)
 				const FConstSharedStruct& NewStruct = MassAPI->GetEntityManager()->GetOrCreateConstSharedFragment(*FragmentType, static_cast<const uint8*>(InFragmentPtr));
+#else
+				FConstSharedStruct NewStruct = FConstSharedStruct::Make(FragmentType, static_cast<const uint8*>(InFragmentPtr));
+#endif
 				NewData->AddConstSharedFragment(NewStruct);
 			}
 		}
@@ -1094,7 +1136,12 @@ void UMassAPIFuncLib::Generic_SetFragment_Template_Unified(const UObject* WorldC
 		{
 			if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext))
 			{
+#if MASSAPI_ENGINE_AT_LEAST(5, 6)
 				const FSharedStruct& NewStruct = MassAPI->GetEntityManager()->GetOrCreateSharedFragment(*FragmentType, static_cast<const uint8*>(InFragmentPtr));
+#else
+				// ≤5.5: no raw-memory factory — non-interned copy (dedup degraded). | ≤5.5 无内存形工厂 —— 非驻留拷贝。
+				FSharedStruct NewStruct = FSharedStruct::Make(FragmentType, static_cast<const uint8*>(InFragmentPtr));
+#endif
 				NewData->AddSharedFragment(NewStruct);
 			}
 		}
@@ -1102,7 +1149,11 @@ void UMassAPIFuncLib::Generic_SetFragment_Template_Unified(const UObject* WorldC
 		{
 			if (UMassAPISubsystem* MassAPI = UMassAPISubsystem::GetPtr(WorldContext))
 			{
+#if MASSAPI_ENGINE_AT_LEAST(5, 6)
 				const FConstSharedStruct& NewStruct = MassAPI->GetEntityManager()->GetOrCreateConstSharedFragment(*FragmentType, static_cast<const uint8*>(InFragmentPtr));
+#else
+				FConstSharedStruct NewStruct = FConstSharedStruct::Make(FragmentType, static_cast<const uint8*>(InFragmentPtr));
+#endif
 				NewData->AddConstSharedFragment(NewStruct);
 			}
 		}
@@ -1400,7 +1451,13 @@ bool UMassAPIFuncLib::RemoveFragment_Entity_Unified(const UObject* WorldContext,
 		}
 		else if (FragmentType->IsChildOf(FMassConstSharedFragment::StaticStruct()))
 		{
+#if MASSAPI_ENGINE_AT_LEAST(5, 5)
 			bResult = MassAPI->RemoveConstSharedFragment(EntityHandle, FragmentType);
+#else
+			// 5.4: const-shared removal unavailable (unreachable in practice — no
+			// engine const-shared types exist there). | 5.4 无常量共享移除（实际不可达）。
+			bResult = false;
+#endif
 		}
 		else if (FragmentType->IsChildOf(FMassChunkFragment::StaticStruct()))
 		{
@@ -1444,13 +1501,13 @@ void UMassAPIFuncLib::RemoveFragment_Template_Unified(const UObject* WorldContex
 	const FMassArchetypeSharedFragmentValues& SharedValues = OldData->GetSharedFragmentValues();
 
 	// Copy Tags (Tags are not removed by this function)
-	OldData->GetTags().ExportTypes([&](const UScriptStruct* T) {
+	MassAPIImpl::ExportTypes(OldData->GetTags(), [&](const UScriptStruct* T) {
 		TEMPLATE_ADD_TAG((*NewData), T);
 		return true;
 		});
 
 	// Copy Chunk Fragments (Unless it is the type being removed)
-	OldData->GetCompositionDescriptor().GET_CHUNK_FRAGMENTS.ExportTypes([&](const UScriptStruct* T) {
+	MassAPIImpl::ExportTypes(OldData->GetCompositionDescriptor().GET_CHUNK_FRAGMENTS, [&](const UScriptStruct* T) {
 		if (T != FragmentType) TEMPLATE_ADD_FRAGMENT((*NewData), T); // AddFragment in template handles chunks by descriptor
 		return true;
 		});
@@ -1459,7 +1516,7 @@ void UMassAPIFuncLib::RemoveFragment_Template_Unified(const UObject* WorldContex
 	if (FragmentType->IsChildOf(FMassFragment::StaticStruct()))
 	{
 		// Copy Types (Exclude Target)
-		OldData->GetCompositionDescriptor().GET_FRAGMENTS.ExportTypes([&](const UScriptStruct* Type)
+		MassAPIImpl::ExportTypes(OldData->GetCompositionDescriptor().GET_FRAGMENTS, [&](const UScriptStruct* Type)
 			{
 				if (Type != FragmentType) TEMPLATE_ADD_FRAGMENT((*NewData), Type);
 				return true;
@@ -1478,7 +1535,7 @@ void UMassAPIFuncLib::RemoveFragment_Template_Unified(const UObject* WorldContex
 	else if (FragmentType->IsChildOf(FMassSharedFragment::StaticStruct()))
 	{
 		// Copy all fragments
-		OldData->GetCompositionDescriptor().GET_FRAGMENTS.ExportTypes([&](const UScriptStruct* Type) { TEMPLATE_ADD_FRAGMENT((*NewData), Type); return true; });
+		MassAPIImpl::ExportTypes(OldData->GetCompositionDescriptor().GET_FRAGMENTS, [&](const UScriptStruct* Type) { TEMPLATE_ADD_FRAGMENT((*NewData), Type); return true; });
 		for (const FInstancedStruct& Fragment : OldData->GetInitialFragmentValues()) { NewData->AddFragment(FConstStructView(Fragment)); }
 
 		// Copy Shared (Exclude Target)
@@ -1493,7 +1550,7 @@ void UMassAPIFuncLib::RemoveFragment_Template_Unified(const UObject* WorldContex
 	else if (FragmentType->IsChildOf(FMassConstSharedFragment::StaticStruct()))
 	{
 		// Copy all fragments
-		OldData->GetCompositionDescriptor().GET_FRAGMENTS.ExportTypes([&](const UScriptStruct* Type) { TEMPLATE_ADD_FRAGMENT((*NewData), Type); return true; });
+		MassAPIImpl::ExportTypes(OldData->GetCompositionDescriptor().GET_FRAGMENTS, [&](const UScriptStruct* Type) { TEMPLATE_ADD_FRAGMENT((*NewData), Type); return true; });
 		for (const FInstancedStruct& Fragment : OldData->GetInitialFragmentValues()) { NewData->AddFragment(FConstStructView(Fragment)); }
 
 		// Copy all Shared
@@ -1602,7 +1659,12 @@ bool UMassAPIFuncLib::HasFragment_Template_Unified(UPARAM(ref) const FEntityTemp
 		}
 		else if (FragmentType->IsChildOf(FMassConstSharedFragment::StaticStruct()))
 		{
+#if MASSAPI_ENGINE_AT_LEAST(5, 5)
 			return TEMPLATE_HAS_CONST_SHARED(Data, FragmentType);
+#else
+			// 5.4: no const-shared template API (unreachable in practice). | 5.4 无常量共享模板 API（实际不可达）。
+			return false;
+#endif
 		}
 		else if (FragmentType->IsChildOf(FMassChunkFragment::StaticStruct()))
 		{

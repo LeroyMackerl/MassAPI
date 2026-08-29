@@ -84,10 +84,10 @@ public:
 	FOnStructPicked OnStructPicked;
 
 	// Whether the "None" option is allowed | 是否允许 "None" 选项
-	bool bAllowNoneOption;
+	bool bAllowNoneOption = false;
 
 	// Whether to show the search box | 是否显示搜索框
-	bool bShowSearchBox;
+	bool bShowSearchBox = false;
 
 	// Custom filter | 自定义过滤器
 	TSharedPtr<IStructViewerFilter> CustomStructFilter;

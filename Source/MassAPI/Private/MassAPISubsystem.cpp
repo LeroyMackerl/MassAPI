@@ -166,7 +166,11 @@ TArray<FMassEntityHandle> UMassAPISubsystem::BuildEntities(int32 Quantity, FMass
 		);
 
 		// Apply initial fragment values to all spawned entities
+#if MASSAPI_ENGINE_AT_LEAST(5, 6)
 		Manager->BatchSetEntityFragmentValues(EntityCollections, InitialFragmentValues);
+#else
+		MassAPIImpl::ApplyInitialFragmentValuesBatch(*Manager, SpawnedEntities, InitialFragmentValues);
+#endif
 	}
 
 	return SpawnedEntities;
@@ -216,7 +220,7 @@ FMassEntityHandle UMassAPISubsystem::BuildEntityDefer(FMassExecutionContext& Con
 			// Set initial fragment values
 			if (InitialFragments.Num() > 0)
 			{
-				Manager.SetEntityFragmentValues(ReservedEntity, InitialFragments);
+				MassAPIImpl::ApplyInitialFragmentValues(Manager, ReservedEntity, InitialFragments);
 			}
 		});
 
@@ -255,7 +259,7 @@ FMassEntityHandle UMassAPISubsystem::BuildEntityDefer(FMassCommandBuffer& Comman
 			// Set initial fragment values
 			if (InitialFragments.Num() > 0)
 			{
-				Manager.SetEntityFragmentValues(ReservedEntity, InitialFragments);
+				MassAPIImpl::ApplyInitialFragmentValues(Manager, ReservedEntity, InitialFragments);
 			}
 		});
 
@@ -270,7 +274,15 @@ void UMassAPISubsystem::BuildEntitiesDefer(FMassExecutionContext& Context, int32
 	// 1. Batch reserve entities
 	TArray<FMassEntityHandle> ReservedEntities;
 	ReservedEntities.AddUninitialized(Quantity);
+#if MASSAPI_ENGINE_AT_LEAST(5, 5)
 	Manager->BatchReserveEntities(MakeArrayView(ReservedEntities));
+#else
+	// 5.4 has no batch reserve — loop the singular API. | 5.4 无批量预留 —— 循环单数 API。
+	for (FMassEntityHandle& Entity : ReservedEntities)
+	{
+		Entity = Manager->ReserveEntity();
+	}
+#endif
 
 	// Add reserved handles to the output array
 	OutEntities.Append(ReservedEntities);
@@ -301,9 +313,14 @@ void UMassAPISubsystem::BuildEntitiesDefer(FMassExecutionContext& Context, int32
 			// Batch set initial fragment values
 			if (InitialFragments.Num() > 0)
 			{
+#if MASSAPI_ENGINE_AT_LEAST(5, 6)
 				TArray<FMassArchetypeEntityCollection> EntityCollections;
 				UE::Mass::Utils::CreateEntityCollections(Manager, ReservedEntities, FMassArchetypeEntityCollection::NoDuplicates, EntityCollections);
 				Manager.BatchSetEntityFragmentValues(EntityCollections, InitialFragments);
+#else
+				// ≤5.5: no batch-value API — per-entity struct copies. | 无批量赋值 API —— 逐实体结构体拷贝。
+				MassAPIImpl::ApplyInitialFragmentValuesBatch(Manager, ReservedEntities, InitialFragments);
+#endif
 			}
 		});
 }
@@ -316,7 +333,15 @@ void UMassAPISubsystem::BuildEntitiesDefer(FMassCommandBuffer& CommandBuffer, in
 	// 1. Batch reserve entities
 	TArray<FMassEntityHandle> ReservedEntities;
 	ReservedEntities.AddUninitialized(Quantity);
+#if MASSAPI_ENGINE_AT_LEAST(5, 5)
 	Manager->BatchReserveEntities(MakeArrayView(ReservedEntities));
+#else
+	// 5.4 has no batch reserve — loop the singular API. | 5.4 无批量预留 —— 循环单数 API。
+	for (FMassEntityHandle& Entity : ReservedEntities)
+	{
+		Entity = Manager->ReserveEntity();
+	}
+#endif
 
 	// Add reserved handles to the output array
 	OutEntities.Append(ReservedEntities);
@@ -347,9 +372,14 @@ void UMassAPISubsystem::BuildEntitiesDefer(FMassCommandBuffer& CommandBuffer, in
 			// Batch set initial fragment values
 			if (InitialFragments.Num() > 0)
 			{
+#if MASSAPI_ENGINE_AT_LEAST(5, 6)
 				TArray<FMassArchetypeEntityCollection> EntityCollections;
 				UE::Mass::Utils::CreateEntityCollections(Manager, ReservedEntities, FMassArchetypeEntityCollection::NoDuplicates, EntityCollections);
 				Manager.BatchSetEntityFragmentValues(EntityCollections, InitialFragments);
+#else
+				// ≤5.5: no batch-value API — per-entity struct copies. | 无批量赋值 API —— 逐实体结构体拷贝。
+				MassAPIImpl::ApplyInitialFragmentValuesBatch(Manager, ReservedEntities, InitialFragments);
+#endif
 			}
 		});
 }

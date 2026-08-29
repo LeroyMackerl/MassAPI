@@ -19,6 +19,97 @@
 #include "Templates/UniquePtr.h"
 #include "MassAPIFlagSettings.h"
 
+//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+// Legacy engine shims (UE 5.4/5.5) | 旧引擎垫片
+// Types/concepts later engines provide natively. Inert by construction: nothing
+// can derive FMassConstSharedFragment on 5.4 (the engine type does not exist),
+// so CConstSharedFragment is always false there and every guarded path is dead.
+// The fragment base classes are independent roots in ALL supported versions —
+// the TIsDerivedFrom dispatch mirrors engine semantics exactly.
+// | 后续引擎原生提供的类型/概念。构造上惰性：5.4 无引擎级 FMassConstSharedFragment，
+//   不可能有类型派生自占位 —— CConstSharedFragment 恒为假，守卫路径全部死代码。
+//   所有支持版本中片段基类均为独立根 —— TIsDerivedFrom 分发与引擎语义完全一致。
+//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+#if !MASSAPI_ENGINE_AT_LEAST(5, 5)
+// UE 5.4 — no const-shared vocabulary in the engine. | 5.4 引擎无常量共享词汇表。
+struct FMassConstSharedFragment : public FMassFragment {};
+struct FMassConstSharedFragmentBitSet { void Add(const UScriptStruct&) {} };
+#endif
+
+#if !MASSAPI_ENGINE_AT_LEAST(5, 6)
+// UE 5.4/5.5 — StructTypesBitArray is private (5.4) / privately-owned with a
+// non-const Debug accessor (5.5); intersect through the public array-form
+// ExportTypes + Contains/Remove APIs instead of the raw bit AND. Set widths are
+// tiny (composition descriptors), so the walk is negligible.
+// | 5.4/5.5 —— 位数组不可公开访问；经公共数组形 ExportTypes + Contains/Remove 求交集。
+//   组合描述符宽度极小，遍历可忽略。
+namespace MassAPIImpl
+{
+	template<typename TBitSet>
+	inline void IntersectBitSet(TBitSet& InOut, const TBitSet& In)
+	{
+		TArray<const UScriptStruct*, TInlineAllocator<16>> Current;
+		InOut.ExportTypes(Current);
+		for (const UScriptStruct* Type : Current)
+		{
+			if (!In.Contains(*Type))
+			{
+				InOut.Remove(*Type);
+			}
+		}
+	}
+}
+#endif
+
+// Visitor-form ExportTypes, version-portable: 5.4's TStructTypeBitSet only has
+// the array-out overload; the TFunctionRef overload exists from 5.5. Centralizing
+// here lets call sites keep the visitor form on every version.
+// | 访问器形 ExportTypes 的跨版本实现：5.4 仅数组出参重载；TFunctionRef 重载 5.5 起
+//   才有。集中于此，调用点在所有版本保持访问器形式。
+namespace MassAPIImpl
+{
+template<typename TBitSet, typename TVisitor>
+inline void ExportTypes(const TBitSet& Set, TVisitor&& Visit)
+{
+#if MASSAPI_ENGINE_AT_LEAST(5, 5)
+	Set.ExportTypes([&Visit](const UScriptStruct* Type) { return Visit(Type); });
+#else
+	TArray<const UScriptStruct*, TInlineAllocator<16>> Types;
+	Set.ExportTypes(Types);
+	for (const UScriptStruct* Type : Types)
+	{
+		Visit(Type);
+	}
+#endif
+}
+} // namespace MassAPIImpl
+
+#if !MASSAPI_ENGINE_AT_LEAST(5, 6)
+// UE 5.4/5.5 — UE::Mass type-trait concepts + TAlwaysFalse (native from 5.6's
+// MassEntityConcepts.h / MassEntityTypes.h). | 5.4/5.5 缺少概念与 TAlwaysFalse
+// （5.6 起由 MassEntityConcepts.h / MassEntityTypes.h 原生提供）。
+namespace UE::Mass
+{
+	template<typename T>
+	concept CFragment = TIsDerivedFrom<typename TRemoveReference<T>::Type, FMassFragment>::Value;
+
+	template<typename T>
+	concept CTag = TIsDerivedFrom<typename TRemoveReference<T>::Type, FMassTag>::Value;
+
+	template<typename T>
+	concept CChunkFragment = TIsDerivedFrom<typename TRemoveReference<T>::Type, FMassChunkFragment>::Value;
+
+	template<typename T>
+	concept CSharedFragment = TIsDerivedFrom<typename TRemoveReference<T>::Type, FMassSharedFragment>::Value;
+
+	template<typename T>
+	concept CConstSharedFragment = TIsDerivedFrom<typename TRemoveReference<T>::Type, FMassConstSharedFragment>::Value;
+
+	template<typename T>
+	constexpr bool TAlwaysFalse = false;
+}
+#endif
+
 /**
  * Lock-free parallel gatherer with per-worker-slot buffering | 无锁并行收集器，使用per-worker-slot缓冲
  *
@@ -608,8 +699,14 @@ public:
 	 */
 	FMassEntityQuery GetNativeQuery(const TSharedPtr<FMassEntityManager>& EntityManager) const
 	{
-		// 1. Create Bound Query
+		// 1. Create Bound Query — the EntityManager-taking constructor is 5.6+;
+		//    5.4/5.5 default-construct and populate requirements directly.
+		//    | 构造绑定查询 —— 接 EntityManager 的构造函数为 5.6+；5.4/5.5 默认构造后直接填需求。
+#if MASSAPI_ENGINE_AT_LEAST(5, 6)
 		FMassEntityQuery NativeQuery(EntityManager);
+#else
+		FMassEntityQuery NativeQuery;
+#endif
 
 		// 2. Populate Requirements
 		ConfigureQuery(NativeQuery);
@@ -689,9 +786,33 @@ private:
 				{
 					if (!Struct) continue;
 					if (Struct->IsChildOf(FMassTag::StaticStruct())) { OutQuery.AddTagRequirement(*Struct, TagP); }
-					else if (Struct->IsChildOf(FMassSharedFragment::StaticStruct())) { OutQuery.AddSharedRequirement(Struct, Access, FragP); }
-					else if (Struct->IsChildOf(FMassConstSharedFragment::StaticStruct())) { OutQuery.AddConstSharedRequirement(Struct, FragP); }
-					else if (Struct->IsChildOf(FMassChunkFragment::StaticStruct())) { OutQuery.AddChunkRequirement(Struct, Access, FragP); }
+					else if (Struct->IsChildOf(FMassSharedFragment::StaticStruct()))
+					{
+#if MASSAPI_ENGINE_AT_LEAST(5, 6)
+						OutQuery.AddSharedRequirement(Struct, Access, FragP);
+#else
+						// ≤5.5 has no runtime-typed (UScriptStruct*) shared requirement API — only
+						// the template form. Skip with a warning. | ≤5.5 无运行期类型（UScriptStruct*）
+						// 的 shared 需求 API —— 仅模板形式。跳过并告警。
+						UE_LOG(LogTemp, Warning, TEXT("AddReqs: runtime-typed SharedFragment requirements are not supported on UE 5.4/5.5 — skipped '%s'"), *Struct->GetName());
+#endif
+					}
+					else if (Struct->IsChildOf(FMassConstSharedFragment::StaticStruct()))
+					{
+#if MASSAPI_ENGINE_AT_LEAST(5, 5)
+						OutQuery.AddConstSharedRequirement(Struct, FragP);
+#endif
+					}
+					else if (Struct->IsChildOf(FMassChunkFragment::StaticStruct()))
+					{
+#if MASSAPI_ENGINE_AT_LEAST(5, 6)
+						OutQuery.AddChunkRequirement(Struct, Access, FragP);
+#else
+						// ≤5.5 has no runtime-typed chunk requirement API either. | ≤5.5 亦无
+						// 运行期类型的 chunk 需求 API。
+						UE_LOG(LogTemp, Warning, TEXT("AddReqs: runtime-typed ChunkFragment requirements are not supported on UE 5.4/5.5 — skipped '%s'"), *Struct->GetName());
+#endif
+					}
 					else if (Struct->IsChildOf(FMassFragment::StaticStruct())) { OutQuery.AddRequirement(Struct, Access, FragP); }
 				}
 			};
@@ -740,7 +861,13 @@ private:
 			else if (St->IsChildOf(FMassSharedFragment::StaticStruct())) BIT_SET_ADD(S, St);
 			else if (St->IsChildOf(FMassConstSharedFragment::StaticStruct())) BIT_SET_ADD(CS, St);
 		}
+#if MASSAPI_ENGINE_AT_LEAST(5, 5)
 		OutComp = FMassArchetypeCompositionDescriptor(MoveTemp(F), MoveTemp(T), MoveTemp(C), MoveTemp(S), MoveTemp(CS));
+#else
+		// 5.4's descriptor constructor takes 4 bit sets — no const-shared. | 5.4 的
+		// 描述符构造为 4 位集 —— 无常量共享。
+		OutComp = FMassArchetypeCompositionDescriptor(MoveTemp(F), MoveTemp(T), MoveTemp(C), MoveTemp(S));
+#endif
 	}
 
 	template<typename T>

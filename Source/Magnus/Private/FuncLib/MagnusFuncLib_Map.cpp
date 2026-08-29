@@ -6,6 +6,16 @@
 #include "FuncLib/MagnusFuncLib_Map.h"
 #include "Kismet/KismetArrayLibrary.h"
 
+#include "Runtime/Launch/Resources/Version.h"
+
+// FProperty::GetElementSize() accessor exists from 5.5; UE 5.4 exposes the public
+// ElementSize member instead. | GetElementSize() 访问器为 5.5+；5.4 为公有成员 ElementSize。
+#if ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION <= 4
+	#define MAGNUS_ELEM_SIZE(Prop) ((Prop)->ElementSize)
+#else
+	#define MAGNUS_ELEM_SIZE(Prop) ((Prop)->GetElementSize())
+#endif
+
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 //———————— GetPair																									————
@@ -28,7 +38,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_GetPair)
 
 	// Read the Key property | 获取 Key 属性
 	const FProperty* KeyProp = MapProperty->KeyProp;
-	void* KeyStorageSpace = FMemory_Alloca(KeyProp->GetElementSize() * KeyProp->ArrayDim);
+	void* KeyStorageSpace = FMemory_Alloca(MAGNUS_ELEM_SIZE(KeyProp) * KeyProp->ArrayDim);
 	KeyProp->InitializeValue(KeyStorageSpace);
 
 	// Set the Key output parameter stack slot | 设置 Key 输出参数的栈位置
@@ -38,7 +48,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_GetPair)
 
 	// Read the Value property | 获取 Value 属性
 	const FProperty* ValueProp = MapProperty->ValueProp;
-	void* ValueStorageSpace = FMemory_Alloca(ValueProp->GetElementSize() * ValueProp->ArrayDim);
+	void* ValueStorageSpace = FMemory_Alloca(MAGNUS_ELEM_SIZE(ValueProp) * ValueProp->ArrayDim);
 	ValueProp->InitializeValue(ValueStorageSpace);
 
 	// Set the Value output parameter stack slot | 设置 Value 输出参数的栈位置
@@ -114,7 +124,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_GetKey)
 
 	// Get key out value
 	FProperty* KeyProp = MapProperty->KeyProp;
-	const int32 KeyPropertySize = KeyProp->GetElementSize() * KeyProp->ArrayDim;
+	const int32 KeyPropertySize = MAGNUS_ELEM_SIZE(KeyProp) * KeyProp->ArrayDim;
 	void* KeyStorageSpace = FMemory_Alloca(KeyPropertySize);
 	KeyProp->InitializeValue(KeyStorageSpace);
 
@@ -125,7 +135,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_GetKey)
 	const FFieldClass* MostRecentPropClass = Stack.MostRecentProperty->GetClass();
 	void* ItemPtr;
 	if (Stack.MostRecentPropertyAddress != nullptr &&
-		KeyPropertySize == Stack.MostRecentProperty->GetElementSize()*Stack.MostRecentProperty->ArrayDim &&
+		KeyPropertySize == MAGNUS_ELEM_SIZE(Stack.MostRecentProperty)*Stack.MostRecentProperty->ArrayDim &&
 		(MostRecentPropClass->IsChildOf(KeyPropClass) || KeyPropClass->IsChildOf(MostRecentPropClass)))
 	{
 		ItemPtr = Stack.MostRecentPropertyAddress;
@@ -178,7 +188,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_GetValue)
 
 	// Get value out value
 	FProperty* ValueProp = MapProperty->ValueProp;
-	const int32 ValuePropertySize = ValueProp->GetElementSize() * ValueProp->ArrayDim;
+	const int32 ValuePropertySize = MAGNUS_ELEM_SIZE(ValueProp) * ValueProp->ArrayDim;
 	void* ValueStorageSpace = FMemory_Alloca(ValuePropertySize);
 	ValueProp->InitializeValue(ValueStorageSpace);
 
@@ -190,7 +200,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_GetValue)
 
 	void* ItemPtr;
 	if (Stack.MostRecentPropertyAddress != nullptr &&
-		ValuePropertySize == Stack.MostRecentProperty->GetElementSize()*Stack.MostRecentProperty->ArrayDim &&
+		ValuePropertySize == MAGNUS_ELEM_SIZE(Stack.MostRecentProperty)*Stack.MostRecentProperty->ArrayDim &&
 		(MostRecentPropClass->IsChildOf(ValuePropClass) || ValuePropClass->IsChildOf(MostRecentPropClass)))
 	{
 		ItemPtr = Stack.MostRecentPropertyAddress;
@@ -424,7 +434,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_ContainsValue)
 	}
 
 	const FProperty* CurrValueProp = MapProperty->ValueProp;
-	const int32 ValuePropertySize = CurrValueProp->GetElementSize() * CurrValueProp->ArrayDim;
+	const int32 ValuePropertySize = MAGNUS_ELEM_SIZE(CurrValueProp) * CurrValueProp->ArrayDim;
 	void* ValueStorageSpace = FMemory_Alloca(ValuePropertySize);
 	CurrValueProp->InitializeValue(ValueStorageSpace);
 
@@ -435,7 +445,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_ContainsValue)
 	const FFieldClass* MostRecentPropClass = Stack.MostRecentProperty->GetClass();
 	void* ValuePtr;
 	// If the destination and the inner type are identical in size and their field classes derive from one another, then permit the writing out of the array element to the destination memory
-	if (Stack.MostRecentPropertyAddress != nullptr && (ValuePropertySize == Stack.MostRecentProperty->GetElementSize()*Stack.MostRecentProperty->ArrayDim) &&
+	if (Stack.MostRecentPropertyAddress != nullptr && (ValuePropertySize == MAGNUS_ELEM_SIZE(Stack.MostRecentProperty)*Stack.MostRecentProperty->ArrayDim) &&
 		(MostRecentPropClass->IsChildOf(CurrValuePropClass) || CurrValuePropClass->IsChildOf(MostRecentPropClass)))
 	{
 		ValuePtr = Stack.MostRecentPropertyAddress;
@@ -484,7 +494,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_KeysFromValue)
 	}
 
 	const FProperty* CurrValueProp = MapProperty->ValueProp;
-	const int32 ValuePropertySize = CurrValueProp->GetElementSize() * CurrValueProp->ArrayDim;
+	const int32 ValuePropertySize = MAGNUS_ELEM_SIZE(CurrValueProp) * CurrValueProp->ArrayDim;
 	void* ValueStorageSpace = FMemory_Alloca(ValuePropertySize);
 	CurrValueProp->InitializeValue(ValueStorageSpace);
 
@@ -495,7 +505,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_KeysFromValue)
 	const FFieldClass* MostRecentPropClass = Stack.MostRecentProperty->GetClass();
 	void* ValuePtr;
 	// If the destination and the inner type are identical in size and their field classes derive from one another, then permit the writing out of the array element to the destination memory
-	if (Stack.MostRecentPropertyAddress != nullptr && (ValuePropertySize == Stack.MostRecentProperty->GetElementSize()*Stack.MostRecentProperty->ArrayDim) &&
+	if (Stack.MostRecentPropertyAddress != nullptr && (ValuePropertySize == MAGNUS_ELEM_SIZE(Stack.MostRecentProperty)*Stack.MostRecentProperty->ArrayDim) &&
 		(MostRecentPropClass->IsChildOf(CurrValuePropClass) || CurrValuePropClass->IsChildOf(MostRecentPropClass)))
 	{
 		ValuePtr = Stack.MostRecentPropertyAddress;
@@ -613,7 +623,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_RemoveEntriesWithValue)
 	}
 
 	const FProperty* CurrValueProp = MapProperty->ValueProp;
-	const int32 ValuePropertySize = CurrValueProp->GetElementSize() * CurrValueProp->ArrayDim;
+	const int32 ValuePropertySize = MAGNUS_ELEM_SIZE(CurrValueProp) * CurrValueProp->ArrayDim;
 	void* ValueStorageSpace = FMemory_Alloca(ValuePropertySize);
 	CurrValueProp->InitializeValue(ValueStorageSpace);
 
@@ -624,7 +634,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_RemoveEntriesWithValue)
 	const FFieldClass* MostRecentPropClass = Stack.MostRecentProperty->GetClass();
 	void* ValuePtr;
 	// If the destination and the inner type are identical in size and their field classes derive from one another, then permit the writing out of the array element to the destination memory
-	if (Stack.MostRecentPropertyAddress != nullptr && (ValuePropertySize == Stack.MostRecentProperty->GetElementSize()*Stack.MostRecentProperty->ArrayDim) &&
+	if (Stack.MostRecentPropertyAddress != nullptr && (ValuePropertySize == MAGNUS_ELEM_SIZE(Stack.MostRecentProperty)*Stack.MostRecentProperty->ArrayDim) &&
 		(MostRecentPropClass->IsChildOf(CurrValuePropClass) || CurrValuePropClass->IsChildOf(MostRecentPropClass)))
 	{
 		ValuePtr = Stack.MostRecentPropertyAddress;
@@ -690,7 +700,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_SetValueAt)
 	P_GET_PROPERTY(FIntProperty, Index);
 
 	const FProperty* CurrValueProp = MapProperty->ValueProp;
-	const int32 ValuePropertySize = CurrValueProp->GetElementSize() * CurrValueProp->ArrayDim;
+	const int32 ValuePropertySize = MAGNUS_ELEM_SIZE(CurrValueProp) * CurrValueProp->ArrayDim;
 	void* ValueStorageSpace = FMemory_Alloca(ValuePropertySize);
 	CurrValueProp->InitializeValue(ValueStorageSpace);
 
@@ -701,7 +711,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_SetValueAt)
 	const FFieldClass* MostRecentPropClass = Stack.MostRecentProperty->GetClass();
 	void* ValuePtr;
 	// If the destination and the inner type are identical in size and their field classes derive from one another, then permit the writing out of the array element to the destination memory
-	if (Stack.MostRecentPropertyAddress != nullptr && (ValuePropertySize == Stack.MostRecentProperty->GetElementSize()*Stack.MostRecentProperty->ArrayDim) &&
+	if (Stack.MostRecentPropertyAddress != nullptr && (ValuePropertySize == MAGNUS_ELEM_SIZE(Stack.MostRecentProperty)*Stack.MostRecentProperty->ArrayDim) &&
 		(MostRecentPropClass->IsChildOf(CurrValuePropClass) || CurrValuePropClass->IsChildOf(MostRecentPropClass)))
 	{
 		ValuePtr = Stack.MostRecentPropertyAddress;
@@ -728,7 +738,7 @@ bool UMagnusNodesFuncLib_MapHelper::GenericMap_SetValueAt(const void* MapAddr, c
 		if(Index < 0 || Index > MapHelper.Num()-1) return false;
 
 		const FProperty* KeyProperty = MapProperty->KeyProp;
-		const int32 KeyPropertySize = KeyProperty->GetElementSize() * KeyProperty->ArrayDim;
+		const int32 KeyPropertySize = MAGNUS_ELEM_SIZE(KeyProperty) * KeyProperty->ArrayDim;
 		void* KeyStorageSpace = FMemory_Alloca(KeyPropertySize);
 		KeyProperty->InitializeValue(KeyStorageSpace);
 
@@ -757,7 +767,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_RandomItem)
 
 	// Get key out value
 	FProperty* KeyProp = MapProperty->KeyProp;
-	const int32 KeyPropertySize = KeyProp->GetElementSize() * KeyProp->ArrayDim;
+	const int32 KeyPropertySize = MAGNUS_ELEM_SIZE(KeyProp) * KeyProp->ArrayDim;
 	void* KeyStorageSpace = FMemory_Alloca(KeyPropertySize);
 	KeyProp->InitializeValue(KeyStorageSpace);
 
@@ -768,7 +778,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_RandomItem)
 	const FFieldClass* KeyMostRecentPropClass = Stack.MostRecentProperty->GetClass();
 	void* KeyPtr;
 	if (Stack.MostRecentPropertyAddress != nullptr &&
-		KeyPropertySize == Stack.MostRecentProperty->GetElementSize()*Stack.MostRecentProperty->ArrayDim &&
+		KeyPropertySize == MAGNUS_ELEM_SIZE(Stack.MostRecentProperty)*Stack.MostRecentProperty->ArrayDim &&
 		(KeyMostRecentPropClass->IsChildOf(KeyPropClass) || KeyPropClass->IsChildOf(KeyMostRecentPropClass)))
 	{
 		KeyPtr = Stack.MostRecentPropertyAddress;
@@ -780,7 +790,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_RandomItem)
 
 	// Get value out value
 	FProperty* ValueProp = MapProperty->ValueProp;
-	const int32 ValuePropertySize = ValueProp->GetElementSize() * ValueProp->ArrayDim;
+	const int32 ValuePropertySize = MAGNUS_ELEM_SIZE(ValueProp) * ValueProp->ArrayDim;
 	void* ValueStorageSpace = FMemory_Alloca(ValuePropertySize);
 	ValueProp->InitializeValue(ValueStorageSpace);
 
@@ -792,7 +802,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_RandomItem)
 
 	void* ValuePtr;
 	if (Stack.MostRecentPropertyAddress != nullptr &&
-		ValuePropertySize == Stack.MostRecentProperty->GetElementSize()*Stack.MostRecentProperty->ArrayDim &&
+		ValuePropertySize == MAGNUS_ELEM_SIZE(Stack.MostRecentProperty)*Stack.MostRecentProperty->ArrayDim &&
 		(ValueMostRecentPropClass->IsChildOf(ValuePropClass) || ValuePropClass->IsChildOf(ValueMostRecentPropClass)))
 	{
 		ValuePtr = Stack.MostRecentPropertyAddress;
@@ -843,7 +853,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_RandomItemFromStream)
 
 	// Get key out value
 	FProperty* KeyProp = MapProperty->KeyProp;
-	const int32 KeyPropertySize = KeyProp->GetElementSize() * KeyProp->ArrayDim;
+	const int32 KeyPropertySize = MAGNUS_ELEM_SIZE(KeyProp) * KeyProp->ArrayDim;
 	void* KeyStorageSpace = FMemory_Alloca(KeyPropertySize);
 	KeyProp->InitializeValue(KeyStorageSpace);
 
@@ -854,7 +864,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_RandomItemFromStream)
 	const FFieldClass* KeyMostRecentPropClass = Stack.MostRecentProperty->GetClass();
 	void* KeyPtr;
 	if (Stack.MostRecentPropertyAddress != nullptr &&
-		KeyPropertySize == Stack.MostRecentProperty->GetElementSize()*Stack.MostRecentProperty->ArrayDim &&
+		KeyPropertySize == MAGNUS_ELEM_SIZE(Stack.MostRecentProperty)*Stack.MostRecentProperty->ArrayDim &&
 		(KeyMostRecentPropClass->IsChildOf(KeyPropClass) || KeyPropClass->IsChildOf(KeyMostRecentPropClass)))
 	{
 		KeyPtr = Stack.MostRecentPropertyAddress;
@@ -866,7 +876,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_RandomItemFromStream)
 
 	// Get value out value
 	FProperty* ValueProp = MapProperty->ValueProp;
-	const int32 ValuePropertySize = ValueProp->GetElementSize() * ValueProp->ArrayDim;
+	const int32 ValuePropertySize = MAGNUS_ELEM_SIZE(ValueProp) * ValueProp->ArrayDim;
 	void* ValueStorageSpace = FMemory_Alloca(ValuePropertySize);
 	ValueProp->InitializeValue(ValueStorageSpace);
 
@@ -878,7 +888,7 @@ DEFINE_FUNCTION(UMagnusNodesFuncLib_MapHelper::execMap_RandomItemFromStream)
 
 	void* ValuePtr;
 	if (Stack.MostRecentPropertyAddress != nullptr &&
-		ValuePropertySize == Stack.MostRecentProperty->GetElementSize()*Stack.MostRecentProperty->ArrayDim &&
+		ValuePropertySize == MAGNUS_ELEM_SIZE(Stack.MostRecentProperty)*Stack.MostRecentProperty->ArrayDim &&
 		(ValueMostRecentPropClass->IsChildOf(ValuePropClass) || ValuePropClass->IsChildOf(ValueMostRecentPropClass)))
 	{
 		ValuePtr = Stack.MostRecentPropertyAddress;
@@ -1260,7 +1270,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_AddArrayItem)
 
 	// Read the Map Key property | 获取Map的Key属性
 	const FProperty* CurrKeyProp = MapProperty->KeyProp;
-	const int32 KeyPropertySize = CurrKeyProp->GetElementSize() * CurrKeyProp->ArrayDim;
+	const int32 KeyPropertySize = MAGNUS_ELEM_SIZE(CurrKeyProp) * CurrKeyProp->ArrayDim;
 	void* KeyStorageSpace = FMemory_Alloca(KeyPropertySize);
 	CurrKeyProp->InitializeValue(KeyStorageSpace);
 
@@ -1290,7 +1300,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_AddArrayItem)
 
 	// Use the Array element type as the Item property | 使用Array的元素类型作为Item属性
 	const FProperty* CurrItemProp = ArrayProp->Inner;
-	const int32 ItemPropertySize = CurrItemProp->GetElementSize() * CurrItemProp->ArrayDim;
+	const int32 ItemPropertySize = MAGNUS_ELEM_SIZE(CurrItemProp) * CurrItemProp->ArrayDim;
 	void* ItemStorageSpace = FMemory_Alloca(ItemPropertySize);
 	CurrItemProp->InitializeValue(ItemStorageSpace);
 
@@ -1413,7 +1423,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_RemoveArrayItem)
 	}
 
 	const FProperty* CurrKeyProp = MapProperty->KeyProp;
-	const int32 KeyPropertySize = CurrKeyProp->GetElementSize() * CurrKeyProp->ArrayDim;
+	const int32 KeyPropertySize = MAGNUS_ELEM_SIZE(CurrKeyProp) * CurrKeyProp->ArrayDim;
 	void* KeyStorageSpace = FMemory_Alloca(KeyPropertySize);
 	CurrKeyProp->InitializeValue(KeyStorageSpace);
 
@@ -1439,7 +1449,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_RemoveArrayItem)
 	}
 
 	const FProperty* CurrItemProp = ArrayProp->Inner;
-	const int32 ItemPropertySize = CurrItemProp->GetElementSize() * CurrItemProp->ArrayDim;
+	const int32 ItemPropertySize = MAGNUS_ELEM_SIZE(CurrItemProp) * CurrItemProp->ArrayDim;
 	void* ItemStorageSpace = FMemory_Alloca(ItemPropertySize);
 	CurrItemProp->InitializeValue(ItemStorageSpace);
 
@@ -1508,7 +1518,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_ContainsArrayItem)
 	}
 
 	const FProperty* CurrKeyProp = MapProperty->KeyProp;
-	const int32 KeyPropertySize = CurrKeyProp->GetElementSize() * CurrKeyProp->ArrayDim;
+	const int32 KeyPropertySize = MAGNUS_ELEM_SIZE(CurrKeyProp) * CurrKeyProp->ArrayDim;
 	void* KeyStorageSpace = FMemory_Alloca(KeyPropertySize);
 	CurrKeyProp->InitializeValue(KeyStorageSpace);
 
@@ -1534,7 +1544,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_ContainsArrayItem)
 	}
 
 	const FProperty* CurrItemProp = ArrayProp->Inner;
-	const int32 ItemPropertySize = CurrItemProp->GetElementSize() * CurrItemProp->ArrayDim;
+	const int32 ItemPropertySize = MAGNUS_ELEM_SIZE(CurrItemProp) * CurrItemProp->ArrayDim;
 	void* ItemStorageSpace = FMemory_Alloca(ItemPropertySize);
 	CurrItemProp->InitializeValue(ItemStorageSpace);
 
@@ -1607,7 +1617,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_AddSetItem)
 	}
 
 	const FProperty* CurrKeyProp = MapProperty->KeyProp;
-	const int32 KeyPropertySize = CurrKeyProp->GetElementSize() * CurrKeyProp->ArrayDim;
+	const int32 KeyPropertySize = MAGNUS_ELEM_SIZE(CurrKeyProp) * CurrKeyProp->ArrayDim;
 	void* KeyStorageSpace = FMemory_Alloca(KeyPropertySize);
 	CurrKeyProp->InitializeValue(KeyStorageSpace);
 
@@ -1633,7 +1643,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_AddSetItem)
 	}
 
 	const FProperty* CurrItemProp = SetProp->ElementProp;
-	const int32 ItemPropertySize = CurrItemProp->GetElementSize() * CurrItemProp->ArrayDim;
+	const int32 ItemPropertySize = MAGNUS_ELEM_SIZE(CurrItemProp) * CurrItemProp->ArrayDim;
 	void* ItemStorageSpace = FMemory_Alloca(ItemPropertySize);
 	CurrItemProp->InitializeValue(ItemStorageSpace);
 
@@ -1720,7 +1730,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_RemoveSetItem)
 	}
 
 	const FProperty* CurrKeyProp = MapProperty->KeyProp;
-	const int32 KeyPropertySize = CurrKeyProp->GetElementSize() * CurrKeyProp->ArrayDim;
+	const int32 KeyPropertySize = MAGNUS_ELEM_SIZE(CurrKeyProp) * CurrKeyProp->ArrayDim;
 	void* KeyStorageSpace = FMemory_Alloca(KeyPropertySize);
 	CurrKeyProp->InitializeValue(KeyStorageSpace);
 
@@ -1746,7 +1756,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_RemoveSetItem)
 	}
 
 	const FProperty* CurrItemProp = SetProp->ElementProp;
-	const int32 ItemPropertySize = CurrItemProp->GetElementSize() * CurrItemProp->ArrayDim;
+	const int32 ItemPropertySize = MAGNUS_ELEM_SIZE(CurrItemProp) * CurrItemProp->ArrayDim;
 	void* ItemStorageSpace = FMemory_Alloca(ItemPropertySize);
 	CurrItemProp->InitializeValue(ItemStorageSpace);
 
@@ -1808,7 +1818,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_ContainsSetItem)
 	}
 
 	const FProperty* CurrKeyProp = MapProperty->KeyProp;
-	const int32 KeyPropertySize = CurrKeyProp->GetElementSize() * CurrKeyProp->ArrayDim;
+	const int32 KeyPropertySize = MAGNUS_ELEM_SIZE(CurrKeyProp) * CurrKeyProp->ArrayDim;
 	void* KeyStorageSpace = FMemory_Alloca(KeyPropertySize);
 	CurrKeyProp->InitializeValue(KeyStorageSpace);
 
@@ -1834,7 +1844,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_ContainsSetItem)
 	}
 
 	const FProperty* CurrItemProp = SetProp->ElementProp;
-	const int32 ItemPropertySize = CurrItemProp->GetElementSize() * CurrItemProp->ArrayDim;
+	const int32 ItemPropertySize = MAGNUS_ELEM_SIZE(CurrItemProp) * CurrItemProp->ArrayDim;
 	void* ItemStorageSpace = FMemory_Alloca(ItemPropertySize);
 	CurrItemProp->InitializeValue(ItemStorageSpace);
 
@@ -1899,7 +1909,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_AddMapItem)
 	}
 
 	const FProperty* CurrKeyProp = MapProperty->KeyProp;
-	const int32 KeyPropertySize = CurrKeyProp->GetElementSize() * CurrKeyProp->ArrayDim;
+	const int32 KeyPropertySize = MAGNUS_ELEM_SIZE(CurrKeyProp) * CurrKeyProp->ArrayDim;
 	void* KeyStorageSpace = FMemory_Alloca(KeyPropertySize);
 	CurrKeyProp->InitializeValue(KeyStorageSpace);
 
@@ -1925,7 +1935,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_AddMapItem)
 	}
 
 	const FProperty* CurrSubKeyProp = InnerMapProp->KeyProp;
-	const int32 SubKeyPropertySize = CurrSubKeyProp->GetElementSize() * CurrSubKeyProp->ArrayDim;
+	const int32 SubKeyPropertySize = MAGNUS_ELEM_SIZE(CurrSubKeyProp) * CurrSubKeyProp->ArrayDim;
 	void* SubKeyStorageSpace = FMemory_Alloca(SubKeyPropertySize);
 	CurrSubKeyProp->InitializeValue(SubKeyStorageSpace);
 
@@ -1934,7 +1944,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_AddMapItem)
 	Stack.StepCompiledIn<FProperty>(SubKeyStorageSpace);
 
 	const FProperty* CurrValueProp = InnerMapProp->ValueProp;
-	const int32 ValuePropertySize = CurrValueProp->GetElementSize() * CurrValueProp->ArrayDim;
+	const int32 ValuePropertySize = MAGNUS_ELEM_SIZE(CurrValueProp) * CurrValueProp->ArrayDim;
 	void* ValueStorageSpace = FMemory_Alloca(ValuePropertySize);
 	CurrValueProp->InitializeValue(ValueStorageSpace);
 
@@ -2026,7 +2036,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_RemoveMapItem)
 	}
 
 	const FProperty* CurrKeyProp = MapProperty->KeyProp;
-	const int32 KeyPropertySize = CurrKeyProp->GetElementSize() * CurrKeyProp->ArrayDim;
+	const int32 KeyPropertySize = MAGNUS_ELEM_SIZE(CurrKeyProp) * CurrKeyProp->ArrayDim;
 	void* KeyStorageSpace = FMemory_Alloca(KeyPropertySize);
 	CurrKeyProp->InitializeValue(KeyStorageSpace);
 
@@ -2052,7 +2062,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_RemoveMapItem)
 	}
 
 	const FProperty* CurrSubKeyProp = InnerMapProp->KeyProp;
-	const int32 SubKeyPropertySize = CurrSubKeyProp->GetElementSize() * CurrSubKeyProp->ArrayDim;
+	const int32 SubKeyPropertySize = MAGNUS_ELEM_SIZE(CurrSubKeyProp) * CurrSubKeyProp->ArrayDim;
 	void* SubKeyStorageSpace = FMemory_Alloca(SubKeyPropertySize);
 	CurrSubKeyProp->InitializeValue(SubKeyStorageSpace);
 
@@ -2114,7 +2124,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_ContainsMapItem)
 	}
 
 	const FProperty* CurrKeyProp = MapProperty->KeyProp;
-	const int32 KeyPropertySize = CurrKeyProp->GetElementSize() * CurrKeyProp->ArrayDim;
+	const int32 KeyPropertySize = MAGNUS_ELEM_SIZE(CurrKeyProp) * CurrKeyProp->ArrayDim;
 	void* KeyStorageSpace = FMemory_Alloca(KeyPropertySize);
 	CurrKeyProp->InitializeValue(KeyStorageSpace);
 
@@ -2140,7 +2150,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_ContainsMapItem)
 	}
 
 	const FProperty* CurrSubKeyProp = InnerMapProp->KeyProp;
-	const int32 SubKeyPropertySize = CurrSubKeyProp->GetElementSize() * CurrSubKeyProp->ArrayDim;
+	const int32 SubKeyPropertySize = MAGNUS_ELEM_SIZE(CurrSubKeyProp) * CurrSubKeyProp->ArrayDim;
 	void* SubKeyStorageSpace = FMemory_Alloca(SubKeyPropertySize);
 	CurrSubKeyProp->InitializeValue(SubKeyStorageSpace);
 
@@ -2149,7 +2159,7 @@ DEFINE_FUNCTION(UMagnusFuncLib_MapTree::execMapTree_ContainsMapItem)
 	Stack.StepCompiledIn<FProperty>(SubKeyStorageSpace);
 
 	const FProperty* CurrValueProp = InnerMapProp->ValueProp;
-	const int32 ValuePropertySize = CurrValueProp->GetElementSize() * CurrValueProp->ArrayDim;
+	const int32 ValuePropertySize = MAGNUS_ELEM_SIZE(CurrValueProp) * CurrValueProp->ArrayDim;
 	void* ValueStorageSpace = FMemory_Alloca(ValuePropertySize);
 	CurrValueProp->InitializeValue(ValueStorageSpace);
 
