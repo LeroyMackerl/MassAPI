@@ -18,16 +18,18 @@
 #include "MassAPIWorldContextPin.h"
 #include "K2Node_CallFunction.h"
 
+#define LOCTEXT_NAMESPACE "K2Node_HasMassFragment"
+
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 namespace UK2Node_HasMassFragmentHelper
 {
-	// Mapping of DataSource type to title | DataSource类型到标题的映射
-	static const TMap<EMassFragmentSourceDataType, FString> DataSourceTypeTitles =
+	// Mapping of DataSource type to title
+	static const TMap<EMassFragmentSourceDataType, FText> DataSourceTypeTitles =
 	{
-		{ EMassFragmentSourceDataType::None,				TEXT("HasMassFragment") },
-		{ EMassFragmentSourceDataType::EntityHandle,		TEXT("HasMassFragment-Entity") },
-		{ EMassFragmentSourceDataType::EntityTemplateData,	TEXT("HasMassFragment-Template") }
+		{ EMassFragmentSourceDataType::None,				LOCTEXT("NodeTitle_None", "HasMassFragment") },
+		{ EMassFragmentSourceDataType::EntityHandle,		LOCTEXT("NodeTitle_Entity", "HasMassFragment-Entity") },
+		{ EMassFragmentSourceDataType::EntityTemplateData,	LOCTEXT("NodeTitle_Template", "HasMassFragment-Template") }
 	};
 
 	// 1. Has - Icon Colors
@@ -55,17 +57,17 @@ namespace UK2Node_HasMassFragmentHelper
 
 FText UK2Node_HasMassFragment::GetNodeTitle(ENodeTitleType::Type TitleType) const
 {
-	return FText::FromString(UK2Node_HasMassFragmentHelper::DataSourceTypeTitles.FindRef(CachedDataSourceType));
+	return UK2Node_HasMassFragmentHelper::DataSourceTypeTitles.FindRef(CachedDataSourceType);
 }
 
 FText UK2Node_HasMassFragment::GetMenuCategory() const
 {
-	return FText::FromString(TEXT("MassAPI|Composition"));
+	return LOCTEXT("MenuCategory_Composition", "MassAPI|Composition");
 }
 
 FText UK2Node_HasMassFragment::GetTooltipText() const
 {
-	return FText::FromString(TEXT("Check if an entity or entity template has a fragment."));
+	return LOCTEXT("Tooltip", "Check if an entity or entity template has a fragment.");
 }
 
 FSlateIcon UK2Node_HasMassFragment::GetIconAndTint(FLinearColor& OutColor) const
@@ -87,20 +89,20 @@ FLinearColor UK2Node_HasMassFragment::GetNodeTitleColor() const
 
 void UK2Node_HasMassFragment::AllocateDefaultPins()
 {
-	// Pure node; no execution pins needed | 纯节点，不需要执行引脚
+	// Pure node; no execution pins needed
 
-	// Create the DataSource pin (Wildcard; accepts FEntityHandle and FEntityTemplateData) | 创建DataSource引脚（Wildcard，支持FEntityHandle和FEntityTemplateData）
+	// Create the DataSource pin (Wildcard; accepts FEntityHandle and FEntityTemplateData)
 	UEdGraphPin* DataSourcePin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Wildcard, DataSourcePinName());
 	DataSourcePin->PinType.bIsConst = true;
 
-	// Create the FragmentType pin (for type picking) | 创建FragmentType引脚（用于类型选择）
+	// Create the FragmentType pin (for type picking)
 	UEdGraphPin* FragmentTypePin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Struct, UScriptStruct::StaticClass(), FragmentTypePinName());
 	FragmentTypePin->PinType.PinSubCategory = UEdGraphSchema_K2::PSC_Self;
 
-	// Create the return-value pin (bool) | 创建返回值引脚（bool类型）
+	// Create the return-value pin (bool)
 	UEdGraphPin* ReturnValuePin = CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Boolean, ReturnValuePinName());
 
-	// Optional WorldContext pass-through pin | 可选 WorldContext 透传引脚
+	// Optional WorldContext pass-through pin
 	if (bShowWorldContext)
 	{
 		MassAPIWorldContext::CreateOn(this);
@@ -108,7 +110,7 @@ void UK2Node_HasMassFragment::AllocateDefaultPins()
 
 	Super::AllocateDefaultPins();
 
-	// Initialize the DataSource type | 初始化DataSource类型
+	// Initialize the DataSource type
 	UpdateDataSourceType();
 }
 
@@ -118,7 +120,7 @@ void UK2Node_HasMassFragment::ReallocatePinsDuringReconstruction(TArray<UEdGraph
 {
 	Super::ReallocatePinsDuringReconstruction(OldPins);
 
-	// Restore the DataSource pin type | 恢复DataSource引脚的类型
+	// Restore the DataSource pin type
 	for (const UEdGraphPin* OldPin : OldPins)
 	{
 		if (OldPin && OldPin->PinName == DataSourcePinName())
@@ -126,18 +128,18 @@ void UK2Node_HasMassFragment::ReallocatePinsDuringReconstruction(TArray<UEdGraph
 			if (UEdGraphPin* NewDataSourcePin = FindPin(DataSourcePinName()))
 			{
 				NewDataSourcePin->PinType = OldPin->PinType;
-				NewDataSourcePin->PinType.bIsConst = true; // keep the const flag set | 确保const标志被保留
+				NewDataSourcePin->PinType.bIsConst = true; // keep the const flag set
 			}
 			break;
 		}
 	}
 
-	// Update the cached DataSource type | 更新缓存的DataSource类型
+	// Update the cached DataSource type
 	UpdateDataSourceType();
 
-	// Restore the Fragment type | 恢复Fragment类型
+	// Restore the Fragment type
 	UScriptStruct* OldFragmentStruct = GetFragmentStructFromOldPins(OldPins);
-	if (OldFragmentStruct)
+	if (::IsValid(OldFragmentStruct))
 	{
 		if (UEdGraphPin* FragmentTypePin = FindPin(FragmentTypePinName()))
 		{
@@ -168,42 +170,42 @@ void UK2Node_HasMassFragment::PinDefaultValueChanged(UEdGraphPin* Pin)
 
 bool UK2Node_HasMassFragment::IsConnectionDisallowed(const UEdGraphPin* MyPin, const UEdGraphPin* OtherPin, FString& OutReason) const
 {
-	// Restrict the DataSource pin to FEntityHandle or FEntityTemplateData connections | 限制DataSource引脚只能连接FEntityHandle或FEntityTemplateData
+	// Restrict the DataSource pin to FEntityHandle or FEntityTemplateData connections
 	if (MyPin && MyPin->PinName == DataSourcePinName())
 	{
-		// Do not allow connecting to Wildcard | 不允许连接到Wildcard
+		// Do not allow connecting to Wildcard
 		if (OtherPin->PinType.PinCategory == UEdGraphSchema_K2::PC_Wildcard)
 		{
-			OutReason = TEXT("DataSource cannot connect to Wildcard. It must be either FEntityHandle or FEntityTemplateData.");
+			OutReason = LOCTEXT("DataSourceWildcardDisallowed", "DataSource cannot connect to Wildcard. It must be either FEntityHandle or FEntityTemplateData.").ToString();
 			return true;
 		}
 
-		// Check whether this is a valid struct type | 检查是否为有效的结构体类型
+		// Check whether this is a valid struct type
 		if (const UScriptStruct* PinStruct = Cast<UScriptStruct>(OtherPin->PinType.PinSubCategoryObject.Get()))
 		{
-			// Only these two types are allowed | 只允许这两种类型
+			// Only these two types are allowed
 			if (PinStruct != FEntityHandle::StaticStruct() && PinStruct != FEntityTemplateData::StaticStruct())
 			{
-				OutReason = TEXT("DataSource must be either FEntityHandle or FEntityTemplateData.");
+				OutReason = LOCTEXT("DataSourceMustBeHandleOrTemplate", "DataSource must be either FEntityHandle or FEntityTemplateData.").ToString();
 				return true;
 			}
 		}
 		else
 		{
-			// Not a struct type; reject the connection | 不是结构体类型，拒绝连接
-			OutReason = TEXT("DataSource must be either FEntityHandle or FEntityTemplateData.");
+			// Not a struct type; reject the connection
+			OutReason = LOCTEXT("DataSourceMustBeHandleOrTemplate", "DataSource must be either FEntityHandle or FEntityTemplateData.").ToString();
 			return true;
 		}
 	}
 
-	// Restrict the FragmentType pin to valid Fragment structs | 限制FragmentType引脚只能连接有效的Fragment结构体
+	// Restrict the FragmentType pin to valid Fragment structs
 	if (MyPin && MyPin->PinName == FragmentTypePinName())
 	{
 		if (const UScriptStruct* PinStruct = Cast<UScriptStruct>(OtherPin->PinType.PinSubCategoryObject.Get()))
 		{
 			if (!IsValidFragmentStruct(PinStruct))
 			{
-				OutReason = TEXT("The provided struct must be a valid Mass struct for this node.");
+				OutReason = LOCTEXT("FragmentTypeMustBeValidMassStruct", "The provided struct must be a valid Mass struct for this node.").ToString();
 				return true;
 			}
 		}
@@ -216,7 +218,7 @@ void UK2Node_HasMassFragment::NotifyPinConnectionListChanged(UEdGraphPin* Pin)
 {
 	Super::NotifyPinConnectionListChanged(Pin);
 
-	// When the DataSource pin connection changes, update pin type and cache | 当DataSource引脚连接改变时，更新引脚类型和缓存
+	// When the DataSource pin connection changes, update pin type and cache
 	if (Pin && Pin->PinName == DataSourcePinName())
 	{
 		UEdGraphPin* DataSourcePin = FindPin(DataSourcePinName());
@@ -224,29 +226,29 @@ void UK2Node_HasMassFragment::NotifyPinConnectionListChanged(UEdGraphPin* Pin)
 		{
 			if (DataSourcePin->LinkedTo.Num() > 0)
 			{
-				// Connected: sync the type | 有连接，同步类型
+				// Connected: sync the type
 				UEdGraphPin* LinkedPin = DataSourcePin->LinkedTo[0];
 				if (LinkedPin && LinkedPin->PinType.PinSubCategoryObject.IsValid())
 				{
 					DataSourcePin->PinType = LinkedPin->PinType;
-					DataSourcePin->PinType.bIsConst = true; // keep the const flag set | 确保const标志被保留
+					DataSourcePin->PinType.bIsConst = true; // keep the const flag set
 				}
 			}
 			else
 			{
-				// Disconnected: restore Wildcard | 断开连接，恢复为Wildcard
+				// Disconnected: restore Wildcard
 				DataSourcePin->PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
 				DataSourcePin->PinType.PinSubCategoryObject = nullptr;
-				DataSourcePin->PinType.bIsConst = true; // keep the const flag set | 确保const标志被保留
+				DataSourcePin->PinType.bIsConst = true; // keep the const flag set
 			}
 
-			// Update the cached type | 更新缓存的类型
+			// Update the cached type
 			UpdateDataSourceType();
 			GetGraph()->NotifyNodeChanged(this);
 		}
 	}
 
-	// When the FragmentType pin connection changes, update the Fragment type | 当FragmentType引脚连接改变时，更新Fragment类型
+	// When the FragmentType pin connection changes, update the Fragment type
 	if (Pin && Pin->PinName == FragmentTypePinName())
 	{
 		if (Pin->LinkedTo.Num() == 0)
@@ -287,19 +289,19 @@ void UK2Node_HasMassFragment::UpdateDataSourceType()
 
 void UK2Node_HasMassFragment::OnFragmentTypeChanged()
 {
-	// HasMassFragment needs no special handling: it is a pure query node | HasMassFragment 不需要特殊处理，因为是纯查询节点
-	// Notifying the graph of the change is enough | 只需要通知图表更新即可
+	// HasMassFragment needs no special handling: it is a pure query node
+	// Notifying the graph of the change is enough
 	GetGraph()->NotifyNodeChanged(this);
 }
 
 bool UK2Node_HasMassFragment::IsValidFragmentStruct(const UScriptStruct* Struct) const
 {
-	if (!Struct)
+	if (!::IsValid(Struct))
 	{
 		return false;
 	}
 
-	// Check whether it is one of the 4 allowed Mass Fragment types | 检查是否是 4 种允许的 Mass Fragment 类型之一
+	// Check whether it is one of the 4 allowed Mass Fragment types
 	const bool bIsMassFragment = Struct->IsChildOf(FMassFragment::StaticStruct());
 	const bool bIsChunkFragment = Struct->IsChildOf(FMassChunkFragment::StaticStruct());
 	const bool bIsSharedFragment = Struct->IsChildOf(FMassSharedFragment::StaticStruct());
@@ -345,10 +347,10 @@ void UK2Node_HasMassFragment::PostEditChangeProperty(FPropertyChangedEvent& Prop
 
 	const FName PropertyName = (PropertyChangedEvent.Property != nullptr) ? PropertyChangedEvent.Property->GetFName() : NAME_None;
 
-	// Optional WorldContext pin toggled | 可选 WorldContext 引脚开关变化
+	// Optional WorldContext pin toggled
 	if (PropertyName == GET_MEMBER_NAME_CHECKED(UK2Node_HasMassFragment, bShowWorldContext))
 	{
-		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin | 外科手术式增删引脚 —— 复刻插件内已验证的 bDeferred 模式
+		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin
 		MassAPIWorldContext::SyncPinOn(this, bShowWorldContext);
 		if (UEdGraph* Graph = GetGraph())
 		{
@@ -356,7 +358,7 @@ void UK2Node_HasMassFragment::PostEditChangeProperty(FPropertyChangedEvent& Prop
 		}
 	}
 
-	// Currently HasMassFragment has no properties needing special handling | 目前 HasMassFragment 没有需要特殊处理的属性
+	// bShowWorldContext needs pin syncing (see the PostEditChangeProperty handling above); other properties need no special handling
 }
 
 //================ Blueprint.Integration				========
@@ -378,24 +380,24 @@ HNCH_StartExpandNode(UK2Node_HasMassFragment)
 
 virtual void Compile() override
 {
-	// Update DataSourceType once more before compiling so the type is correct | 在编译前再次更新DataSourceType，确保类型正确
+	// Update DataSourceType once more before compiling so the type is correct
 	OwnerNode->UpdateDataSourceType();
 
 	if (OwnerNode->CachedDataSourceType == EMassFragmentSourceDataType::None)
 	{
-		CompilerContext.MessageLog.Error(TEXT("DataSource must be connected to either FEntityHandle or FEntityTemplateData. @@"), OwnerNode);
+		CompilerContext.MessageLog.Error(*LOCTEXT("Compile_DataSourceNotConnected", "DataSource must be connected to either FEntityHandle or FEntityTemplateData. @@").ToString(), OwnerNode);
 		return;
 	}
 
-	// Check whether FragmentType is None | 检查FragmentType是否为None
+	// Check whether FragmentType is None
 	UScriptStruct* FragmentStruct = OwnerNode->GetFragmentStruct();
-	if (!FragmentStruct)
+	if (!::IsValid(FragmentStruct))
 	{
-		CompilerContext.MessageLog.Error(TEXT("FragmentType must be specified. Please select a valid Mass Fragment type. @@"), OwnerNode);
+		CompilerContext.MessageLog.Error(*LOCTEXT("Compile_FragmentTypeNotSpecified", "FragmentType must be specified. Please select a valid Mass Fragment type. @@").ToString(), OwnerNode);
 		return;
 	}
 
-	// Pick the matching function based on DataSourceType | 根据DataSourceType选择对应的函数
+	// Pick the matching function based on DataSourceType
 	UK2Node_CallFunction* HasFunctionNode = nullptr;
 	FString FunctionDataSourcePinName;
 
@@ -415,11 +417,11 @@ virtual void Compile() override
 			return;
 	}
 
-	// Connect the parameter pins | 连接参数引脚
+	// Connect the parameter pins
 	Link(ProxyPin(UK2Node_HasMassFragment::DataSourcePinName()), FunctionInputPin(HasFunctionNode, FunctionDataSourcePinName));
 	Link(ProxyPin(UK2Node_HasMassFragment::FragmentTypePinName()), FunctionInputPin(HasFunctionNode, TEXT("FragmentType")));
 
-	// Connect the return-value pin | 连接返回值引脚
+	// Connect the return-value pin
 	UEdGraphPin* FunctionReturnPin = NodePin(HasFunctionNode, UEdGraphSchema_K2::PN_ReturnValue.ToString());
 	if (FunctionReturnPin)
 	{
@@ -428,5 +430,7 @@ virtual void Compile() override
 }
 
 HNCH_EndExpandNode(UK2Node_HasMassFragment)
+
+#undef LOCTEXT_NAMESPACE
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————

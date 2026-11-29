@@ -36,7 +36,7 @@ void SStructPicker::Construct(const FArguments& InArgs)
 	bShowSearchBox = InArgs._ShowSearchBox;
 	CustomStructFilter = InArgs._StructFilter;
 
-	// Create the widget using the engine StructViewer module | 使用引擎的 StructViewer 模块创建 Widget
+	// Create the widget using the engine StructViewer module
 	ChildSlot
 	[
 		CreateUsingStructViewerModule()
@@ -47,54 +47,54 @@ void SStructPicker::Construct(const FArguments& InArgs)
 
 TSharedRef<SWidget> SStructPicker::CreateStructViewerWidget()
 {
-	// Kept for a possible future custom implementation | 这个方法保留用于未来可能的自定义实现
+	// Kept for a possible future custom implementation
 	return CreateUsingStructViewerModule();
 }
 
 TSharedRef<SWidget> SStructPicker::CreateUsingStructViewerModule()
 {
-	// Configure the StructViewer initialization options | 配置 StructViewer 初始化选项
+	// Configure the StructViewer initialization options
 	FStructViewerInitializationOptions Options;
 
-	// Set Picker mode (single selection) | 设置为 Picker 模式（单选）
+	// Set Picker mode (single selection)
 	Options.Mode = EStructViewerMode::StructPicker;
 
-	// Use the tree view to show the inheritance hierarchy | 使用树形视图显示继承层级
+	// Use the tree view to show the inheritance hierarchy
 	Options.DisplayMode = EStructViewerDisplayMode::TreeView;
 
-	// Show unloaded structs | 显示未加载的 Struct
+	// Show unloaded structs
 	Options.bShowUnloadedStructs = true;
 
-	// Whether to show the "None" option | 是否显示 "None" 选项
+	// Whether to show the "None" option
 	Options.bShowNoneOption = bAllowNoneOption;
 
-	// Collapse root nodes by default | 默认折叠根节点
+	// Collapse root nodes by default
 	Options.bExpandRootNodes = false;
 
-	// Allow dynamic struct loading | 允许动态加载 Struct
+	// Allow dynamic struct loading
 	Options.bEnableStructDynamicLoading = true;
 
-	// Show struct names | 显示 Struct 名称
+	// Show struct names
 	Options.NameTypeToDisplay = EStructViewerNameTypeToDisplay::StructName;
 
-	// Set the initially selected struct | 设置初始选中的 Struct
+	// Set the initially selected struct
 	Options.SelectedStruct = SelectedStruct;
 
-	// Show view options | 显示视图选项
+	// Show view options
 	Options.bAllowViewOptions = true;
 
-	// Show the background border | 显示背景边框
+	// Show the background border
 	Options.bShowBackgroundBorder = true;
 
-	// Use the user-provided filter if present, else the default generic filter | 如果用户提供了自定义过滤器就使用它，否则使用默认的通用过滤器
+	// Use the user-provided filter if present, else the default generic filter
 	Options.StructFilter = CustomStructFilter.IsValid()
 		? CustomStructFilter
 		: MakeShared<FGenericStructFilter>();
 
-	// Load the StructViewer module | 加载 StructViewer 模块
+	// Load the StructViewer module
 	FStructViewerModule& StructViewerModule = FModuleManager::LoadModuleChecked<FStructViewerModule>("StructViewer");
 
-	// Create the StructViewer widget | 创建 StructViewer Widget
+	// Create the StructViewer widget
 	return StructViewerModule.CreateStructViewer(
 		Options,
 		FOnStructPicked::CreateSP(this, &SStructPicker::OnStructSelected)
@@ -107,7 +107,7 @@ void SStructPicker::OnStructSelected(const UScriptStruct* InStruct)
 {
 	SelectedStruct = InStruct;
 
-	// Invoke the user-provided callback | 调用用户提供的回调
+	// Invoke the user-provided callback
 	if (OnStructPicked.IsBound())
 		OnStructPicked.Execute(InStruct);
 }
@@ -121,7 +121,7 @@ bool FGenericStructFilter::IsStructAllowed(
 	const UScriptStruct* InStruct,
 	TSharedRef<FStructViewerFilterFuncs> InFilterFuncs)
 {
-	// Allow every struct | 允许所有结构体
+	// Allow every struct
 	return InStruct != nullptr;
 }
 
@@ -130,7 +130,7 @@ bool FGenericStructFilter::IsUnloadedStructAllowed(
 	const FSoftObjectPath& InStructPath,
 	TSharedRef<FStructViewerFilterFuncs> InFilterFuncs)
 {
-	// Allow every unloaded struct (including user-defined structs) | 允许所有未加载的结构体（包括用户自定义结构体）
+	// Allow every unloaded struct (including user-defined structs)
 	return true;
 }
 

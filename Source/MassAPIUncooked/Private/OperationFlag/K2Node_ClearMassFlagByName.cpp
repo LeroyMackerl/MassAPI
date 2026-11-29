@@ -17,6 +17,8 @@
 #include "MassAPIWorldContextPin.h"
 #include "K2Node_CallFunction.h"
 
+#define LOCTEXT_NAMESPACE "K2Node_ClearMassFlagByName"
+
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 namespace K2Node_ClearMassFlagByName_Local
@@ -26,7 +28,7 @@ static void SetDelegatePinType(UEdGraphPin* Pin)
 {
 	if (!Pin) { return; }
 	UFunction* Function = UMassAPIFuncLib::StaticClass()->FindFunctionByName(GET_FUNCTION_NAME_CHECKED(UMassAPIFuncLib, SetFragment_Entity_Unified));
-	if (Function)
+	if (::IsValid(Function))
 	{
 		if (FDelegateProperty* DelegateProp = CastField<FDelegateProperty>(Function->FindPropertyByName(TEXT("OnFinished"))))
 		{
@@ -44,11 +46,11 @@ static void SetDelegatePinType(UEdGraphPin* Pin)
 
 namespace UK2Node_ClearMassFlagByNameHelper
 {
-	static const TMap<EMassFragmentSourceDataType, FString> DataSourceTypeTitles =
+	static const TMap<EMassFragmentSourceDataType, FText> DataSourceTypeTitles =
 	{
-		{ EMassFragmentSourceDataType::None,				TEXT("ClearMassFlag") },
-		{ EMassFragmentSourceDataType::EntityHandle,		TEXT("ClearMassFlag-Entity") },
-		{ EMassFragmentSourceDataType::EntityTemplateData,	TEXT("ClearMassFlag-Template") }
+		{ EMassFragmentSourceDataType::None,				LOCTEXT("NodeTitle_None", "ClearMassFlag") },
+		{ EMassFragmentSourceDataType::EntityHandle,		LOCTEXT("NodeTitle_Entity", "ClearMassFlag-Entity") },
+		{ EMassFragmentSourceDataType::EntityTemplateData,	LOCTEXT("NodeTitle_Template", "ClearMassFlag-Template") }
 	};
 
 	static const TMap<EMassFragmentSourceDataType, FLinearColor> DataSourceIconColors =
@@ -74,17 +76,17 @@ namespace UK2Node_ClearMassFlagByNameHelper
 
 FText UK2Node_ClearMassFlagByName::GetNodeTitle(ENodeTitleType::Type TitleType) const
 {
-	return FText::FromString(UK2Node_ClearMassFlagByNameHelper::DataSourceTypeTitles.FindRef(CachedDataSourceType));
+	return UK2Node_ClearMassFlagByNameHelper::DataSourceTypeTitles.FindRef(CachedDataSourceType);
 }
 
 FText UK2Node_ClearMassFlagByName::GetMenuCategory() const
 {
-	return FText::FromString(TEXT("MassAPI|Flag"));
+	return LOCTEXT("MenuCategory_Flag", "MassAPI|Flag");
 }
 
 FText UK2Node_ClearMassFlagByName::GetTooltipText() const
 {
-	return FText::FromString(TEXT("Clear a named flag (FName) from an entity or entity template. | 按名称清除旗标。"));
+	return LOCTEXT("Tooltip", "Clear a named flag (FName) from an entity or entity template.");
 }
 
 FSlateIcon UK2Node_ClearMassFlagByName::GetIconAndTint(FLinearColor& OutColor) const
@@ -112,7 +114,7 @@ void UK2Node_ClearMassFlagByName::AllocateDefaultPins()
 	UEdGraphPin* DataSourcePin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Wildcard, DataSourcePinName());
 	DataSourcePin->PinType.bIsReference = true;
 
-	// Flag pin — FName type | FName 类型旗标引脚
+	// Flag pin — FName type
 	UEdGraphPin* FlagPin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Name, NAME_None, FlagPinName());
 
 	CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Boolean, ReturnValuePinName());
@@ -120,7 +122,7 @@ void UK2Node_ClearMassFlagByName::AllocateDefaultPins()
 	UEdGraphPin* DeferredPin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Boolean, DeferredPinName());
 	DeferredPin->DefaultValue = TEXT("false");
 
-	// Optional WorldContext pass-through pin | 可选 WorldContext 透传引脚
+	// Optional WorldContext pass-through pin
 	if (bShowWorldContext)
 	{
 		MassAPIWorldContext::CreateOn(this);
@@ -195,7 +197,7 @@ void UK2Node_ClearMassFlagByName::PostReconstructNode()
 	UpdateDataSourceType();
 }
 
-//------------------------ Pin.ValueChange ------------------------ | 引脚值变更 ------------------------
+//------------------------ Pin.ValueChange ------------------------
 
 void UK2Node_ClearMassFlagByName::PinDefaultValueChanged(UEdGraphPin* Pin)
 {
@@ -236,7 +238,7 @@ bool UK2Node_ClearMassFlagByName::IsConnectionDisallowed(const UEdGraphPin* MyPi
 	{
 		if (OtherPin->PinType.PinCategory == UEdGraphSchema_K2::PC_Wildcard)
 		{
-			OutReason = TEXT("DataSource cannot connect to Wildcard. It must be either FEntityHandle or FEntityTemplateData.");
+			OutReason = LOCTEXT("DataSourceWildcardDisallowed", "DataSource cannot connect to Wildcard. It must be either FEntityHandle or FEntityTemplateData.").ToString();
 			return true;
 		}
 
@@ -244,13 +246,13 @@ bool UK2Node_ClearMassFlagByName::IsConnectionDisallowed(const UEdGraphPin* MyPi
 		{
 			if (PinStruct != FEntityHandle::StaticStruct() && PinStruct != FEntityTemplateData::StaticStruct())
 			{
-				OutReason = TEXT("DataSource must be either FEntityHandle or FEntityTemplateData.");
+				OutReason = LOCTEXT("DataSourceMustBeHandleOrTemplate", "DataSource must be either FEntityHandle or FEntityTemplateData.").ToString();
 				return true;
 			}
 		}
 		else
 		{
-			OutReason = TEXT("DataSource must be either FEntityHandle or FEntityTemplateData.");
+			OutReason = LOCTEXT("DataSourceMustBeHandleOrTemplate", "DataSource must be either FEntityHandle or FEntityTemplateData.").ToString();
 			return true;
 		}
 	}
@@ -369,7 +371,7 @@ void UK2Node_ClearMassFlagByName::PostEditChangeProperty(FPropertyChangedEvent& 
 {
 	if (PropertyChangedEvent.Property && PropertyChangedEvent.Property->GetFName() == GET_MEMBER_NAME_CHECKED(UK2Node_ClearMassFlagByName, bShowWorldContext))
 	{
-		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin | 外科手术式增删引脚 —— 复刻插件内已验证的 bDeferred 模式
+		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin
 		MassAPIWorldContext::SyncPinOn(this, bShowWorldContext);
 		if (UEdGraph* Graph = GetGraph())
 		{
@@ -404,7 +406,7 @@ virtual void Compile() override
 
 	if (OwnerNode->CachedDataSourceType == EMassFragmentSourceDataType::None)
 	{
-		CompilerContext.MessageLog.Error(TEXT("DataSource must be connected to either FEntityHandle or FEntityTemplateData. @@"), OwnerNode);
+		CompilerContext.MessageLog.Error(*LOCTEXT("Compile_DataSourceNotConnected", "DataSource must be connected to either FEntityHandle or FEntityTemplateData. @@").ToString(), OwnerNode);
 		return;
 	}
 
@@ -424,6 +426,9 @@ virtual void Compile() override
 			FunctionDataSourcePinName = TEXT("TemplateData");
 			break;
 		default:
+			// Compile() already errors out on None; an unknown source type must not silently expand
+			// to an empty node.
+			CompilerContext.MessageLog.Error(TEXT("ClearMassFlagByName: unsupported data source type. @@"), OwnerNode);
 			return;
 	}
 
@@ -453,5 +458,7 @@ virtual void Compile() override
 }
 
 HNCH_EndExpandNode(UK2Node_ClearMassFlagByName)
+
+#undef LOCTEXT_NAMESPACE
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————

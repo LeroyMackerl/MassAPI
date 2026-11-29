@@ -41,12 +41,10 @@ void FEntityTemplate::GetTemplateData(FMassEntityTemplateData& OutTemplateData, 
 			// The EntityManager is needed to create a handle to the shared data instance.
 			// This ensures that all entities with the same shared fragment data point to the same memory.
 			// We use the overload that takes a script struct and raw memory to avoid template ambiguity.
-#if MASSAPI_ENGINE_AT_LEAST(5, 6)
+		// 5.5 already exposes it (MassEntityManager.h:806); only ≤5.4 needs the non-interned copy.
+#if MASSAPI_ENGINE_AT_LEAST(5, 5)
 			const FSharedStruct& SharedStruct = EntityManager.GetOrCreateSharedFragment(*SharedFragmentInstance.GetScriptStruct(), SharedFragmentInstance.GetMemory());
 #else
-			// ≤5.5 has no raw-memory factory — non-interned copy (dedup degraded on
-			// this BP-template path; typed C++ paths still intern via the macros).
-			// | ≤5.5 无内存形工厂 —— 非驻留拷贝（此 BP 模板路径去重降级；类型化 C++ 路径仍经宏驻留）。
 			FSharedStruct SharedStruct = FSharedStruct::Make(SharedFragmentInstance.GetScriptStruct(), SharedFragmentInstance.GetMemory());
 #endif
 			OutTemplateData.AddSharedFragment(SharedStruct);
@@ -60,7 +58,8 @@ void FEntityTemplate::GetTemplateData(FMassEntityTemplateData& OutTemplateData, 
 		{
 			// Similar to mutable shared fragments, the EntityManager manages the instance.
 			// We use the overload that takes a script struct and raw memory to avoid template ambiguity.
-#if MASSAPI_ENGINE_AT_LEAST(5, 6)
+		// 5.5 already exposes it (MassEntityManager.h:786); only ≤5.4 needs the non-interned copy.
+#if MASSAPI_ENGINE_AT_LEAST(5, 5)
 			const FConstSharedStruct& ConstSharedStruct = EntityManager.GetOrCreateConstSharedFragment(*ConstSharedFragmentInstance.GetScriptStruct(), ConstSharedFragmentInstance.GetMemory());
 #else
 			FConstSharedStruct ConstSharedStruct = FConstSharedStruct::Make(ConstSharedFragmentInstance.GetScriptStruct(), ConstSharedFragmentInstance.GetMemory());

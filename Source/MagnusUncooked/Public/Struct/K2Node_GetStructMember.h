@@ -31,7 +31,9 @@ public:
 
 	//================ Node.Properties																			========
 
-	/** Struct member reference (first-level members only, e.g. "Translation", "Rotation") | 结构体成员引用（仅第一级成员，如 "Translation"、"Rotation"） */
+	/**
+	 * Struct member reference (first-level members only, e.g. "Translation", "Rotation")
+	 */
 	UPROPERTY(EditAnywhere, Category = "MemberSelection")
 	FStructMemberReference StructMemberReference;
 

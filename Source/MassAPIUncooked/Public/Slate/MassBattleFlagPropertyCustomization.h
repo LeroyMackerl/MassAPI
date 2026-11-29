@@ -19,8 +19,6 @@ class IDetailChildrenBuilder;
 /**
  * Property customization for FEntityQuery and FMassBattleQuery structs.
  * Replaces TArray<FName> flag arrays with ComboBox-per-element via FDetailArrayBuilder.
- * | 属性定制：用 FDetailArrayBuilder 为 FEntityQuery/FMassBattleQuery 的 TArray<FName> 旗标数组
- *   每个元素渲染 ComboBox 下拉。
  */
 class MASSAPIUNCOOKED_API FMassBattleFlagPropertyCustomization : public IPropertyTypeCustomization
 {
@@ -35,10 +33,10 @@ public:
 
 private:
 
-	/** FDetailArrayBuilder per-element callback: renders a ComboBox for one FName element. | 每个数组元素的 ComboBox 渲染 */
+	/** FDetailArrayBuilder per-element callback: renders a ComboBox for one FName element. */
 	void OnGenerateFlagArrayElement(TSharedRef<IPropertyHandle> ElementHandle, int32 Index, IDetailChildrenBuilder& ChildrenBuilder);
 
-	/** Check whether a child property is a flag array and should be customized. | 检查子属性是否是需要定制的旗标数组 */
+	/** Check whether a child property is a flag array and should be customized. */
 	bool IsFlagArrayProperty(const TSharedRef<IPropertyHandle>& ChildHandle) const;
 };
 

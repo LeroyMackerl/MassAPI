@@ -36,8 +36,10 @@ public:
 
 	//———————— WorldContext.Pin																					————
 
-	/** Show an optional WorldContext input pin (off by default; when checked the pin appears and is wired through to the internal calls) | 显示可选的 WorldContext 输入引脚（默认关闭；勾选后出现并透传到内部调用） */
-	UPROPERTY(EditAnywhere, Category = "WorldContext", DisplayName = "Show World Context Pin")
+	/**
+	 * Show an optional WorldContext input pin (off by default; when checked the pin appears and is wired through to the internal calls)
+	 */
+	UPROPERTY(EditAnywhere, Category = "Settings", DisplayName = "Show World Context Pin")
 	bool bShowWorldContext = false;
 
 	//———————— Node.Appearance																————
@@ -70,10 +72,10 @@ public:
 
 	//================ DataSource.Access													========
 
-	// Cached DataSource type | 缓存的DataSource类型
+	// Cached DataSource type
 	EMassFragmentSourceDataType CachedDataSourceType = EMassFragmentSourceDataType::None;
 
-	// Update the DataSource type (inferred from the pin type) | 更新DataSource类型（从引脚类型推断）
+	// Update the DataSource type (inferred from the pin type)
 	void UpdateDataSourceType();
 
 	//================ Tag.Access															========

@@ -13,7 +13,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Kismet/KismetStringLibrary.h"
 
-// Node classes | 节点类
+// Node classes
 #include "K2Node_Knot.h"
 #include "K2Node_TemporaryVariable.h"
 #include "K2Node_AssignmentStatement.h"
@@ -35,7 +35,7 @@
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
-// Create function node | 创建函数节点
+// Create function node
 #define HNCH_SpawnFunctionNode(Class, Function) \
 [this]() { \
 UK2Node_CallFunction* Node = SpawnNode<UK2Node_CallFunction>(); \
@@ -44,7 +44,7 @@ Node->AllocateDefaultPins(); \
 return Node; \
 }()
 
-// Macros defining the start and end of compiler handler classes | 定义编译器Handler类的开始和结束宏
+// Macros defining the start and end of compiler handler classes
 #define HNCH_StartExpandNode(NodeClass) \
 class F##NodeClass##CompilerHandler : public FHyperNodeCompilerHandler \
 { \
@@ -104,7 +104,7 @@ public:
 
 	//================ Node.Spawner																				========
 
-	// Helper methods for creating intermediate nodes | 创建中间节点的辅助方法
+	// Helper methods for creating intermediate nodes
 	template<class NodeClass> NodeClass* SpawnNode()
 	{ return CompilerContext.SpawnIntermediateNode<NodeClass>(HandlingNode, SourceGraph); }
 
@@ -201,14 +201,14 @@ private:
 
 	//———————— Properties.PinTracking																				————
 
-	// Pin usage state | 引脚使用状态
+	// Pin usage state
 	enum class EPinUsageState
 	{
-		Unused,      // Unused - MovePinLinksToIntermediate still allowed | 未使用 - 可以使用 MovePinLinksToIntermediate
-		Moved,       // Moved - only CopyPinLinksToIntermediate allowed afterwards | 已移动 - 后续只能使用 CopyPinLinksToIntermediate
+		Unused,      // Unused - MovePinLinksToIntermediate still allowed
+		Moved,       // Moved - only CopyPinLinksToIntermediate allowed afterwards
 	};
 
-	// Tracks the original pins' usage state | 追踪原始引脚的使用状态
+	// Tracks the original pins' usage state
 	TMap<FName, EPinUsageState> OriginalPinUsageState;
 
 	//———————— Methods.LinkHelpers																					————

@@ -18,15 +18,17 @@
 #include "MassAPIWorldContextPin.h"
 #include "K2Node_CallFunction.h"
 
+#define LOCTEXT_NAMESPACE "K2Node_HasMassTag"
+
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 namespace UK2Node_HasMassTagHelper
 {
-	static const TMap<EMassFragmentSourceDataType, FString> DataSourceTypeTitles =
+	static const TMap<EMassFragmentSourceDataType, FText> DataSourceTypeTitles =
 	{
-		{ EMassFragmentSourceDataType::None,				TEXT("HasMassTag") },
-		{ EMassFragmentSourceDataType::EntityHandle,		TEXT("HasMassTag-Entity") },
-		{ EMassFragmentSourceDataType::EntityTemplateData,	TEXT("HasMassTag-Template") }
+		{ EMassFragmentSourceDataType::None,				LOCTEXT("NodeTitle_None", "HasMassTag") },
+		{ EMassFragmentSourceDataType::EntityHandle,		LOCTEXT("NodeTitle_Entity", "HasMassTag-Entity") },
+		{ EMassFragmentSourceDataType::EntityTemplateData,	LOCTEXT("NodeTitle_Template", "HasMassTag-Template") }
 	};
 
 	// 1. Has - Icon Colors
@@ -50,17 +52,17 @@ namespace UK2Node_HasMassTagHelper
 
 FText UK2Node_HasMassTag::GetNodeTitle(ENodeTitleType::Type TitleType) const
 {
-	return FText::FromString(UK2Node_HasMassTagHelper::DataSourceTypeTitles.FindRef(CachedDataSourceType));
+	return UK2Node_HasMassTagHelper::DataSourceTypeTitles.FindRef(CachedDataSourceType);
 }
 
 FText UK2Node_HasMassTag::GetMenuCategory() const
 {
-	return FText::FromString(TEXT("MassAPI|Tag"));
+	return LOCTEXT("MenuCategory_Tag", "MassAPI|Tag");
 }
 
 FText UK2Node_HasMassTag::GetTooltipText() const
 {
-	return FText::FromString(TEXT("Check if an entity or entity template has a tag."));
+	return LOCTEXT("Tooltip", "Check if an entity or entity template has a tag.");
 }
 
 FSlateIcon UK2Node_HasMassTag::GetIconAndTint(FLinearColor& OutColor) const
@@ -85,7 +87,7 @@ void UK2Node_HasMassTag::AllocateDefaultPins()
 
 	CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Boolean, ReturnValuePinName());
 
-	// Optional WorldContext pass-through pin | 可选 WorldContext 透传引脚
+	// Optional WorldContext pass-through pin
 	if (bShowWorldContext)
 	{
 		MassAPIWorldContext::CreateOn(this);
@@ -115,7 +117,7 @@ void UK2Node_HasMassTag::ReallocatePinsDuringReconstruction(TArray<UEdGraphPin*>
 	UpdateDataSourceType();
 
 	UScriptStruct* OldTagStruct = GetTagStructFromOldPins(OldPins);
-	if (OldTagStruct)
+	if (::IsValid(OldTagStruct))
 	{
 		if (UEdGraphPin* TagTypePin = FindPin(TagTypePinName()))
 		{
@@ -146,7 +148,7 @@ bool UK2Node_HasMassTag::IsConnectionDisallowed(const UEdGraphPin* MyPin, const 
 	{
 		if (OtherPin->PinType.PinCategory == UEdGraphSchema_K2::PC_Wildcard)
 		{
-			OutReason = TEXT("DataSource cannot connect to Wildcard. It must be either FEntityHandle or FEntityTemplateData.");
+			OutReason = LOCTEXT("DataSourceWildcardDisallowed", "DataSource cannot connect to Wildcard. It must be either FEntityHandle or FEntityTemplateData.").ToString();
 			return true;
 		}
 
@@ -154,13 +156,13 @@ bool UK2Node_HasMassTag::IsConnectionDisallowed(const UEdGraphPin* MyPin, const 
 		{
 			if (PinStruct != FEntityHandle::StaticStruct() && PinStruct != FEntityTemplateData::StaticStruct())
 			{
-				OutReason = TEXT("DataSource must be either FEntityHandle or FEntityTemplateData.");
+				OutReason = LOCTEXT("DataSourceMustBeHandleOrTemplate", "DataSource must be either FEntityHandle or FEntityTemplateData.").ToString();
 				return true;
 			}
 		}
 		else
 		{
-			OutReason = TEXT("DataSource must be either FEntityHandle or FEntityTemplateData.");
+			OutReason = LOCTEXT("DataSourceMustBeHandleOrTemplate", "DataSource must be either FEntityHandle or FEntityTemplateData.").ToString();
 			return true;
 		}
 	}
@@ -171,7 +173,7 @@ bool UK2Node_HasMassTag::IsConnectionDisallowed(const UEdGraphPin* MyPin, const 
 		{
 			if (!IsValidTagStruct(PinStruct))
 			{
-				OutReason = TEXT("The provided struct must be a valid Mass Tag type.");
+				OutReason = LOCTEXT("TagTypeMustBeValidTag", "The provided struct must be a valid Mass Tag type.").ToString();
 				return true;
 			}
 		}
@@ -251,7 +253,7 @@ void UK2Node_HasMassTag::OnTagTypeChanged()
 
 bool UK2Node_HasMassTag::IsValidTagStruct(const UScriptStruct* Struct) const
 {
-	if (!Struct)
+	if (!::IsValid(Struct))
 	{
 		return false;
 	}
@@ -292,7 +294,7 @@ void UK2Node_HasMassTag::PostEditChangeProperty(FPropertyChangedEvent& PropertyC
 {
 	if (PropertyChangedEvent.Property && PropertyChangedEvent.Property->GetFName() == GET_MEMBER_NAME_CHECKED(UK2Node_HasMassTag, bShowWorldContext))
 	{
-		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin | 外科手术式增删引脚 —— 复刻插件内已验证的 bDeferred 模式
+		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin
 		MassAPIWorldContext::SyncPinOn(this, bShowWorldContext);
 		if (UEdGraph* Graph = GetGraph())
 		{
@@ -323,14 +325,14 @@ virtual void Compile() override
 
 	if (OwnerNode->CachedDataSourceType == EMassFragmentSourceDataType::None)
 	{
-		CompilerContext.MessageLog.Error(TEXT("DataSource must be connected to either FEntityHandle or FEntityTemplateData. @@"), OwnerNode);
+		CompilerContext.MessageLog.Error(*LOCTEXT("Compile_DataSourceNotConnected", "DataSource must be connected to either FEntityHandle or FEntityTemplateData. @@").ToString(), OwnerNode);
 		return;
 	}
 
 	UScriptStruct* TagStruct = OwnerNode->GetTagStruct();
-	if (!TagStruct)
+	if (!::IsValid(TagStruct))
 	{
-		CompilerContext.MessageLog.Error(TEXT("TagType must be specified. Please select a valid Mass Tag type. @@"), OwnerNode);
+		CompilerContext.MessageLog.Error(*LOCTEXT("Compile_TagTypeNotSpecified", "TagType must be specified. Please select a valid Mass Tag type. @@").ToString(), OwnerNode);
 		return;
 	}
 
@@ -364,5 +366,7 @@ virtual void Compile() override
 }
 
 HNCH_EndExpandNode(UK2Node_HasMassTag)
+
+#undef LOCTEXT_NAMESPACE
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————

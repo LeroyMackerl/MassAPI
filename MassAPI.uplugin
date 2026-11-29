@@ -1,7 +1,7 @@
 {
 	"FileVersion": 3,
-	"Version": 3,
-	"VersionName": "1.6.0",
+	"Version": 5,
+	"VersionName": "2.0.0",
 	"FriendlyName": "MassAPI",
 	"Description": "Provide user-friendly C++ and blueprint API for MassEntity",
 	"Category": "MassEntity",
@@ -46,6 +46,13 @@
 			"PlatformAllowList": [
 				"Win64"
 			]
+		}
+	],
+	"LocalizationTargets": [
+		{
+			"Name": "MassAPI",
+			"LoadingPolicy": "Editor",
+			"ConfigGenerationPolicy": "User"
 		}
 	],
 	"Plugins": [

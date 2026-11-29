@@ -13,13 +13,15 @@
 #include "Kismet/BlueprintMapLibrary.h"
 #include "SPinTypeSelector.h"
 
-// Node classes required by the compiler | 编译器需要的节点类
+// Node classes required by the compiler
 #include "K2Node_AssignmentStatement.h"
 #include "K2Node_CallFunction.h"
 #include "K2Node_ExecutionSequence.h"
 #include "K2Node_IfThenElse.h"
 #include "K2Node_TemporaryVariable.h"
 #include "FuncLib/MagnusFuncLib_Map.h"
+
+#define LOCTEXT_NAMESPACE "MagnusNode_ForEachMap"
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
@@ -31,37 +33,37 @@ FText UMagnusNode_ForEachMap::GetNodeTitle(ENodeTitleType::Type TitleType) const
 {
 	if (NodeTitleText.ToString() == TEXT("Default"))
 	{
-		FString Title;
+		FText Title;
 
-		// If iterating in reverse, prepend "Reverse" | 如果是反向遍历，则在开头添加"Reverse"
+		// If iterating in reverse, prepend "Reverse"
 		if (Reverse)
 		{
-			Title = TEXT("Reverse For Each Map");
+			Title = LOCTEXT("ReverseNodeTitle", "Reverse For Each Map");
 		}
 		else
 		{
-			Title = TEXT("For Each Map");
+			Title = LOCTEXT("NodeTitle", "For Each Map");
 		}
 
-		// If break is supported, append "With Break" | 如果支持中断，则在末尾添加"With Break"
+		// If break is supported, append "With Break"
 		if (CouldBreak)
 		{
-			Title += TEXT(" With Break");
+			Title = FText::Format(LOCTEXT("NodeTitleWithBreak", "{0} With Break"), Title);
 		}
 
-		return FText::FromString(Title);
+		return Title;
 	}
 	return NodeTitleText;
 }
 
 FText UMagnusNode_ForEachMap::GetTooltipText() const
 {
-	return FText::FromString(TEXT("Loops through each key value pair in the map."));
+	return LOCTEXT("Tooltip", "Loops through each key value pair in the map.");
 }
 
 FText UMagnusNode_ForEachMap::GetMenuCategory() const
 {
-	return FText::FromString(TEXT("Utilities|Magnus"));
+	return LOCTEXT("MenuCategory", "Utilities|Magnus");
 }
 
 FSlateIcon UMagnusNode_ForEachMap::GetIconAndTint(FLinearColor& OutColor) const
@@ -155,17 +157,17 @@ void UMagnusNode_ForEachMap::AllocateDefaultPins()
 	BreakPin->PinFriendlyName = FText::FromName(BreakPinName);
 	BreakPin->bHidden = !CouldBreak;
 
-	// Pin creation order depends on the iteration direction | 根据遍历方向决定引脚创建顺序
+	// Pin creation order depends on the iteration direction
 	if (Reverse)
 	{
-		// Reverse iteration: show the index first, then the value | 反向遍历时先显示索引，再显示值
+		// Reverse iteration: show the index first, then the value
 		CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Int, IndexPinName);
 		CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Wildcard, KeyPinName);
 		CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Wildcard, ValuePinName);
 	}
 	else
 	{
-		// Forward iteration: show the value first, then the index | 正向遍历时先显示值，再显示索引
+		// Forward iteration: show the value first, then the index
 		CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Wildcard, KeyPinName);
 		CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Wildcard, ValuePinName);
 		CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Int, IndexPinName);
@@ -215,10 +217,10 @@ void UMagnusNode_ForEachMap::RefreshPinType() const
 	UEdGraphPin* KeyPin = GetKeyPin();
 	UEdGraphPin* ValuePin = GetValuePin();
 
-	// Case 1: the Map pin is unconnected | 第一种情况：Map引脚无连接
+	// Case 1: the Map pin is unconnected
 	if (MapPin->LinkedTo.Num() == 0)
 	{
-		// Initialize the Map pin as Wildcard | 初始化 Map 引脚为 Wildcard
+		// Initialize the Map pin as Wildcard
 		MapPin->PinType.ContainerType = EPinContainerType::Map;
 		MapPin->PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
 		MapPin->PinType.PinSubCategory = NAME_None;
@@ -227,7 +229,7 @@ void UMagnusNode_ForEachMap::RefreshPinType() const
 		MapPin->PinType.PinValueType.TerminalSubCategory = NAME_None;
 		MapPin->PinType.PinValueType.TerminalSubCategoryObject = nullptr;
 
-		// Handle the Key pin | 处理 Key 引脚
+		// Handle the Key pin
 		if (KeyPin->LinkedTo.Num() > 0)
 		{
 			const UEdGraphPin* ConnectedKeyPin = KeyPin->LinkedTo[0];
@@ -238,13 +240,13 @@ void UMagnusNode_ForEachMap::RefreshPinType() const
 		}
 		else
 		{
-			// Reset the unconnected Key pin | 重置未连接的 Key 引脚
+			// Reset the unconnected Key pin
 			KeyPin->PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
 			KeyPin->PinType.PinSubCategory = NAME_None;
 			KeyPin->PinType.PinSubCategoryObject = nullptr;
 		}
 
-		// Handle the Value pin | 处理 Value 引脚
+		// Handle the Value pin
 		if (ValuePin->LinkedTo.Num() > 0)
 		{
 			const UEdGraphPin* ConnectedValuePin = ValuePin->LinkedTo[0];
@@ -255,7 +257,7 @@ void UMagnusNode_ForEachMap::RefreshPinType() const
 		}
 		else
 		{
-			// Reset the unconnected Value pin | 重置未连接的 Value 引脚
+			// Reset the unconnected Value pin
 			ValuePin->PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
 			ValuePin->PinType.PinSubCategory = NAME_None;
 			ValuePin->PinType.PinSubCategoryObject = nullptr;
@@ -264,7 +266,7 @@ void UMagnusNode_ForEachMap::RefreshPinType() const
 		bNotifyGraphChanged = true;
 	}
 
-	// Case 2: the Map pin is connected and its type needs an update | 第二种情况：Map引脚有连接且需要更新类型
+	// Case 2: the Map pin is connected and its type needs an update
 	else if (MapPin->LinkedTo.Num() > 0)
 	{
 		const UEdGraphPin* ConnectedPin = MapPin->LinkedTo[0];
@@ -273,17 +275,17 @@ void UMagnusNode_ForEachMap::RefreshPinType() const
 		{
 			bool bShouldUpdate = false;
 
-			// Update the Map pin container type | 更新 Map 引脚的容器类型
+			// Update the Map pin container type
 			if (MapPin->PinType.ContainerType != EPinContainerType::Map)
 			{
 				MapPin->PinType.ContainerType = EPinContainerType::Map;
 				bShouldUpdate = true;
 			}
 
-			// Handle the Key type | 处理 Key 类型
+			// Handle the Key type
 			if (KeyPin->LinkedTo.Num() > 0 && KeyPin->LinkedTo[0]->PinType.PinCategory != UEdGraphSchema_K2::PC_Wildcard)
 			{
-				// Use the connected Key pin type | 使用已连接的 Key 引脚类型
+				// Use the connected Key pin type
 				const UEdGraphPin* ConnectedKeyPin = KeyPin->LinkedTo[0];
 				MapPin->PinType.PinCategory = ConnectedKeyPin->PinType.PinCategory;
 				MapPin->PinType.PinSubCategory = ConnectedKeyPin->PinType.PinSubCategory;
@@ -293,7 +295,7 @@ void UMagnusNode_ForEachMap::RefreshPinType() const
 			}
 			else if (ConnectedPin->PinType.PinCategory != UEdGraphSchema_K2::PC_Wildcard)
 			{
-				// Use the outer Map Key type (not the whole Map type) | 使用外部 Map 的 Key 类型（而不是整个 Map 的类型）
+				// Use the outer Map Key type (not the whole Map type)
 				MapPin->PinType.PinCategory = ConnectedPin->PinType.PinCategory;
 				MapPin->PinType.PinSubCategory = ConnectedPin->PinType.PinSubCategory;
 				MapPin->PinType.PinSubCategoryObject = ConnectedPin->PinType.PinSubCategoryObject;
@@ -304,10 +306,10 @@ void UMagnusNode_ForEachMap::RefreshPinType() const
 				bShouldUpdate = true;
 			}
 
-			// Handle the Value type | 处理 Value 类型
+			// Handle the Value type
 			if (ValuePin->LinkedTo.Num() > 0 && ValuePin->LinkedTo[0]->PinType.PinCategory != UEdGraphSchema_K2::PC_Wildcard)
 			{
-				// Use the connected Value pin type | 使用已连接的 Value 引脚类型
+				// Use the connected Value pin type
 				const UEdGraphPin* ConnectedValuePin = ValuePin->LinkedTo[0];
 				MapPin->PinType.PinValueType.TerminalCategory = ConnectedValuePin->PinType.PinCategory;
 				MapPin->PinType.PinValueType.TerminalSubCategory = ConnectedValuePin->PinType.PinSubCategory;
@@ -317,7 +319,7 @@ void UMagnusNode_ForEachMap::RefreshPinType() const
 			}
 			else if (ConnectedPin->PinType.PinValueType.TerminalCategory != UEdGraphSchema_K2::PC_Wildcard)
 			{
-				// Use the outer Map Value type | 使用外部 Map 的 Value 类型
+				// Use the outer Map Value type
 				const FEdGraphPinType ValuePinType = FEdGraphPinType::GetPinTypeForTerminalType(ConnectedPin->PinType.PinValueType);
 				MapPin->PinType.PinValueType = ConnectedPin->PinType.PinValueType;
 				ValuePin->PinType = ValuePinType;
@@ -346,38 +348,38 @@ bool UMagnusNode_ForEachMap::IsConnectionDisallowed(const UEdGraphPin* MyPin, co
 		return true;
 	}
 
-	// Only check Map pin connections | 只检查 Map 引脚的连接
+	// Only check Map pin connections
 	if (MyPin == GetMapPin() || (OtherPin->PinType.ContainerType == EPinContainerType::Map && OtherPin->Direction != MyPin->Direction))
 	{
 		const UEdGraphPin* MapPin = (MyPin == GetMapPin()) ? MyPin : OtherPin;
 		const UEdGraphPin* OtherMapPin = (MyPin == GetMapPin()) ? OtherPin : MyPin;
 
-		// Ensure the other pin is also a Map type | 确保另一个引脚也是 Map 类型
+		// Ensure the other pin is also a Map type
 		if (OtherMapPin->PinType.ContainerType != EPinContainerType::Map)
 		{
-			OutReason = TEXT("Target pin must be a Map type | 目标引脚必须是 Map 类型");
+			OutReason = LOCTEXT("TargetPinMustBeMap", "Target pin must be a Map type").ToString();
 			return true;
 		}
 
-		// Check that Key types match (unless Wildcard) | 检查 Key 类型是否匹配（如果不是 Wildcard）
+		// Check that Key types match (unless Wildcard)
 		if (MapPin->PinType.PinCategory != UEdGraphSchema_K2::PC_Wildcard &&
 			OtherMapPin->PinType.PinCategory != UEdGraphSchema_K2::PC_Wildcard &&
 			(MapPin->PinType.PinCategory != OtherMapPin->PinType.PinCategory ||
 			 MapPin->PinType.PinSubCategory != OtherMapPin->PinType.PinSubCategory ||
 			 MapPin->PinType.PinSubCategoryObject != OtherMapPin->PinType.PinSubCategoryObject))
 		{
-			OutReason = TEXT("Map Key type mismatch | Map 的 Key 类型不匹配");
+			OutReason = LOCTEXT("MapKeyTypeMismatch", "Map Key type mismatch").ToString();
 			return true;
 		}
 
-		// Check that Value types match (unless Wildcard) | 检查 Value 类型是否匹配（如果不是 Wildcard）
+		// Check that Value types match (unless Wildcard)
 		if (MapPin->PinType.PinValueType.TerminalCategory != UEdGraphSchema_K2::PC_Wildcard &&
 			OtherMapPin->PinType.PinValueType.TerminalCategory != UEdGraphSchema_K2::PC_Wildcard &&
 			(MapPin->PinType.PinValueType.TerminalCategory != OtherMapPin->PinType.PinValueType.TerminalCategory ||
 			 MapPin->PinType.PinValueType.TerminalSubCategory != OtherMapPin->PinType.PinValueType.TerminalSubCategory ||
 			 MapPin->PinType.PinValueType.TerminalSubCategoryObject != OtherMapPin->PinType.PinValueType.TerminalSubCategoryObject))
 		{
-			OutReason = TEXT("Map Value type mismatch | Map 的 Value 类型不匹配");
+			OutReason = LOCTEXT("MapValueTypeMismatch", "Map Value type mismatch").ToString();
 			return true;
 		}
 	}
@@ -408,34 +410,34 @@ void UMagnusNode_ForEachMap::ExpandNode(FKismetCompilerContext& CompilerContext,
 {
 	Super::ExpandNode(CompilerContext, SourceGraph);
 
-	// Verify the Map pin is connected and its types are valid | 检查 Map 引脚是否连接且类型有效
+	// Verify the Map pin is connected and its types are valid
 	UEdGraphPin* MapPin = GetMapPin();
 	if (MapPin->LinkedTo.Num() == 0)
 	{
-		CompilerContext.MessageLog.Error(TEXT("Please connect the Map pin @@ | 请连接 Map 引脚"), this);
+		CompilerContext.MessageLog.Error(TEXT("Please connect the Map pin @@"), this);
 		return;
 	}
 
-	// Verify the Map Key and Value types are valid | 检查 Map 的 Key 和 Value 类型是否有效
+	// Verify the Map Key and Value types are valid
 	if (MapPin->PinType.PinCategory == UEdGraphSchema_K2::PC_Wildcard ||
 		MapPin->PinType.PinValueType.TerminalCategory == UEdGraphSchema_K2::PC_Wildcard)
 	{
-		CompilerContext.MessageLog.Error(TEXT("Map Key and Value types must be resolved @@ | Map 的 Key 和 Value 类型必须有效"), this);
+		CompilerContext.MessageLog.Error(TEXT("Map Key and Value types must be resolved @@"), this);
 		return;
 	}
 
-	// Cache frequently used class references | 缓存常用类引用
+	// Cache frequently used class references
 	static UClass* MathLibClass = nullptr;
 	static UClass* MapLibClass = nullptr;
 	static UClass* ExtNodeFuncsClass = nullptr;
 
-	if (!MathLibClass) MathLibClass = UKismetMathLibrary::StaticClass();
-	if (!MapLibClass) MapLibClass = UBlueprintMapLibrary::StaticClass();
-	if (!ExtNodeFuncsClass) ExtNodeFuncsClass = UMagnusNodesFuncLib_MapHelper::StaticClass();
+	if (!::IsValid(MathLibClass)) MathLibClass = UKismetMathLibrary::StaticClass();
+	if (!::IsValid(MapLibClass)) MapLibClass = UBlueprintMapLibrary::StaticClass();
+	if (!::IsValid(ExtNodeFuncsClass)) ExtNodeFuncsClass = UMagnusNodesFuncLib_MapHelper::StaticClass();
 
 	const UEdGraphSchema_K2* Schema = CompilerContext.GetSchema();
 
-	// Pre-create all intermediate nodes up front | 一次性预先创建所有中间节点
+	// Pre-create all intermediate nodes up front
 	struct FNodesCollection {
 		UK2Node_TemporaryVariable* LoopCounterNode;
 		UK2Node_AssignmentStatement* LoopCounterInitialise;
@@ -447,11 +449,11 @@ void UMagnusNode_ForEachMap::ExpandNode(FKismetCompilerContext& CompilerContext,
 		UK2Node_CallFunction* Increment;
 		UK2Node_AssignmentStatement* LoopCounterAssign;
 		UK2Node_CallFunction* GetPair;
-		// Extra node only needed for reverse iteration | 反向遍历可能需要的额外节点
+		// Extra node only needed for reverse iteration
 		UK2Node_CallFunction* LengthMinus1;
 	} Nodes;
 
-	// Create all intermediate nodes | 创建所有中间节点
+	// Create all intermediate nodes
 	Nodes.LoopCounterNode = CompilerContext.SpawnIntermediateNode<UK2Node_TemporaryVariable>(this, SourceGraph);
 	Nodes.LoopCounterInitialise = CompilerContext.SpawnIntermediateNode<UK2Node_AssignmentStatement>(this, SourceGraph);
 	Nodes.Branch = CompilerContext.SpawnIntermediateNode<UK2Node_IfThenElse>(this, SourceGraph);
@@ -463,12 +465,12 @@ void UMagnusNode_ForEachMap::ExpandNode(FKismetCompilerContext& CompilerContext,
 	Nodes.LoopCounterAssign = CompilerContext.SpawnIntermediateNode<UK2Node_AssignmentStatement>(this, SourceGraph);
 	Nodes.GetPair = CompilerContext.SpawnIntermediateNode<UK2Node_CallFunction>(this, SourceGraph);
 
-	// Loop counter | 循环计数器
+	// Loop counter
 	Nodes.LoopCounterNode->VariableType.PinCategory = UEdGraphSchema_K2::PC_Int;
 	Nodes.LoopCounterNode->AllocateDefaultPins();
 	UEdGraphPin* LoopCounterPin = Nodes.LoopCounterNode->GetVariablePin();
 
-	// Get the map length | 获取Map长度
+	// Get the map length
 	Nodes.Length->SetFromFunction(UBlueprintMapLibrary::StaticClass()->FindFunctionByName(GET_FUNCTION_NAME_CHECKED(UBlueprintMapLibrary, Map_Length)));
 	Nodes.Length->AllocateDefaultPins();
 	UEdGraphPin* LengthTargetMapPin = Nodes.Length->FindPinChecked(TEXT("TargetMap"), EGPD_Input);
@@ -477,107 +479,107 @@ void UMagnusNode_ForEachMap::ExpandNode(FKismetCompilerContext& CompilerContext,
 
 	bool bResult = true;
 
-	// Configure different loop logic depending on Reverse | 根据Reverse为真或假配置不同的循环逻辑
+	// Configure different loop logic depending on Reverse
 	if (Reverse)
 	{
-		// Initialize the loop counter to the length minus one | 初始化循环计数器为数组长度-1
+		// Initialize the loop counter to the map length minus one (Map_Length)
 		Nodes.LengthMinus1 = CompilerContext.SpawnIntermediateNode<UK2Node_CallFunction>(this, SourceGraph);
 		Nodes.LengthMinus1->SetFromFunction(MathLibClass->FindFunctionByName(GET_FUNCTION_NAME_CHECKED(UKismetMathLibrary, Subtract_IntInt)));
 		Nodes.LengthMinus1->AllocateDefaultPins();
 		bResult &= Schema->TryCreateConnection(Nodes.LengthMinus1->FindPinChecked(TEXT("A")), Nodes.Length->GetReturnValuePin());
 		Nodes.LengthMinus1->FindPinChecked(TEXT("B"))->DefaultValue = TEXT("1");
 
-		// Set the initial value | 设置初始值
+		// Set the initial value
 		Nodes.LoopCounterInitialise->AllocateDefaultPins();
 		bResult &= Schema->TryCreateConnection(Nodes.LoopCounterInitialise->GetValuePin(), Nodes.LengthMinus1->GetReturnValuePin());
 
-		// Loop condition: test whether the index is greater than or equal to zero | 循环条件：判断索引是否大于等于0
+		// Loop condition: test whether the index is greater than or equal to zero
 		Nodes.Condition->SetFromFunction(MathLibClass->FindFunctionByName(GET_FUNCTION_NAME_CHECKED(UKismetMathLibrary, GreaterEqual_IntInt)));
 		Nodes.Condition->AllocateDefaultPins();
 		Nodes.Condition->FindPinChecked(TEXT("B"))->DefaultValue = TEXT("0");
 
-		// Set up the decrement logic | 设置递减逻辑
+		// Set up the decrement logic
 		Nodes.Increment->SetFromFunction(MathLibClass->FindFunctionByName(GET_FUNCTION_NAME_CHECKED(UKismetMathLibrary, Subtract_IntInt)));
 		Nodes.Increment->AllocateDefaultPins();
 		Nodes.Increment->FindPinChecked(TEXT("B"))->DefaultValue = TEXT("1");
 
-		// Break: set the counter to -1 | Break：设为-1
+		// Break: set the counter to -1
 		Nodes.LoopCounterBreak->AllocateDefaultPins();
 		Nodes.LoopCounterBreak->GetValuePin()->DefaultValue = TEXT("-1");
 	}
 	else
 	{
-		// Normal loop: start from zero | 正常循环：从0开始
+		// Normal loop: start from zero
 		Nodes.LoopCounterInitialise->AllocateDefaultPins();
 		Nodes.LoopCounterInitialise->GetValuePin()->DefaultValue = TEXT("0");
 
-		// Loop condition: test whether the index is less than the map length | 循环条件：判断索引是否小于Map长度
+		// Loop condition: test whether the index is less than the map length
 		Nodes.Condition->SetFromFunction(MathLibClass->FindFunctionByName(GET_FUNCTION_NAME_CHECKED(UKismetMathLibrary, Less_IntInt)));
 		Nodes.Condition->AllocateDefaultPins();
 		bResult &= Schema->TryCreateConnection(Nodes.Condition->FindPinChecked(TEXT("B")), Nodes.Length->GetReturnValuePin());
 
-		// Set up the increment logic | 设置递增逻辑
+		// Set up the increment logic
 		Nodes.Increment->SetFromFunction(MathLibClass->FindFunctionByName(GET_FUNCTION_NAME_CHECKED(UKismetMathLibrary, Add_IntInt)));
 		Nodes.Increment->AllocateDefaultPins();
 		Nodes.Increment->FindPinChecked(TEXT("B"))->DefaultValue = TEXT("1");
 
-		// Break: set the counter to the map length | Break：设为Map长度
+		// Break: set the counter to the map length
 		Nodes.LoopCounterBreak->AllocateDefaultPins();
 		bResult &= Schema->TryCreateConnection(Nodes.LoopCounterBreak->GetValuePin(), Nodes.Length->GetReturnValuePin());
 	}
 
 	UEdGraphPin* LoopCounterInitialiseExecPin = Nodes.LoopCounterInitialise->GetExecPin();
 
-	// Connect the loop counter | 连接循环计数器
+	// Connect the loop counter
 	bResult &= Schema->TryCreateConnection(LoopCounterPin, Nodes.LoopCounterInitialise->GetVariablePin());
-	if (!bResult) CompilerContext.MessageLog.Error(TEXT("Failed to connect the loop counter init node @@ | 无法连接初始化循环计数器节点"), this);
+	if (!bResult) CompilerContext.MessageLog.Error(TEXT("Failed to connect the loop counter init node @@"), this);
 
-	// Branch node | 分支
+	// Branch node
 	Nodes.Branch->AllocateDefaultPins();
 	bResult &= Schema->TryCreateConnection(Nodes.LoopCounterInitialise->GetThenPin(), Nodes.Branch->GetExecPin());
 	UEdGraphPin* BranchElsePin = Nodes.Branch->GetElsePin();
 
-	if (!bResult) CompilerContext.MessageLog.Error(TEXT("Failed to connect the Branch node @@ | 无法连接分支节点"), this);
+	if (!bResult) CompilerContext.MessageLog.Error(TEXT("Failed to connect the Branch node @@"), this);
 
-	// Condition connection | 条件连接
+	// Condition connection
 	bResult &= Schema->TryCreateConnection(Nodes.Condition->GetReturnValuePin(), Nodes.Branch->GetConditionPin());
 	bResult &= Schema->TryCreateConnection(Nodes.Condition->FindPinChecked(TEXT("A")), LoopCounterPin);
 
-	if (!bResult) CompilerContext.MessageLog.Error(TEXT("Failed to connect the loop condition node @@ | 无法连接循环条件节点"), this);
+	if (!bResult) CompilerContext.MessageLog.Error(TEXT("Failed to connect the loop condition node @@"), this);
 
-	// Break connection | Break连接
+	// Break connection
 	bResult &= Schema->TryCreateConnection(Nodes.LoopCounterBreak->GetVariablePin(), LoopCounterPin);
 	UEdGraphPin* LoopCounterBreakExecPin = Nodes.LoopCounterBreak->GetExecPin();
 
-	if (!bResult) CompilerContext.MessageLog.Error(TEXT("Failed to connect the Break node @@ | 无法连接Break节点"), this);
+	if (!bResult) CompilerContext.MessageLog.Error(TEXT("Failed to connect the Break node @@"), this);
 
-	// Sequence node | 序列
+	// Sequence node
 	Nodes.Sequence->AllocateDefaultPins();
 	bResult &= Schema->TryCreateConnection(Nodes.Sequence->GetExecPin(), Nodes.Branch->GetThenPin());
 	UEdGraphPin* SequenceThen0Pin = Nodes.Sequence->GetThenPinGivenIndex(0);
 	UEdGraphPin* SequenceThen1Pin = Nodes.Sequence->GetThenPinGivenIndex(1);
 
-	if (!bResult) CompilerContext.MessageLog.Error(TEXT("Failed to connect the Sequence node @@ | 无法连接序列节点"), this);
+	if (!bResult) CompilerContext.MessageLog.Error(TEXT("Failed to connect the Sequence node @@"), this);
 
-	// Increment/decrement handling | 递增/递减处理
+	// Increment/decrement handling
 	bResult &= Schema->TryCreateConnection(Nodes.Increment->FindPinChecked(TEXT("A")), LoopCounterPin);
 
-	if (!bResult) CompilerContext.MessageLog.Error(TEXT("Failed to connect the loop counter increment/decrement node @@ | 无法连接循环计数器递增/递减节点"), this);
+	if (!bResult) CompilerContext.MessageLog.Error(TEXT("Failed to connect the loop counter increment/decrement node @@"), this);
 
-	// Loop counter assignment | 循环计数器赋值
+	// Loop counter assignment
 	Nodes.LoopCounterAssign->AllocateDefaultPins();
 	bResult &= Schema->TryCreateConnection(Nodes.LoopCounterAssign->GetExecPin(), SequenceThen1Pin);
 	bResult &= Schema->TryCreateConnection(Nodes.LoopCounterAssign->GetVariablePin(), LoopCounterPin);
 	bResult &= Schema->TryCreateConnection(Nodes.LoopCounterAssign->GetValuePin(), Nodes.Increment->GetReturnValuePin());
 	bResult &= Schema->TryCreateConnection(Nodes.LoopCounterAssign->GetThenPin(), Nodes.Branch->GetExecPin());
 
-	if (!bResult) CompilerContext.MessageLog.Error(TEXT("Failed to connect the loop counter assignment node @@ | 无法连接循环计数器赋值节点"), this);
+	if (!bResult) CompilerContext.MessageLog.Error(TEXT("Failed to connect the loop counter assignment node @@"), this);
 
-	// Get the map key-value pair | 获取Map键值对
+	// Get the map key-value pair
 	Nodes.GetPair->SetFromFunction(ExtNodeFuncsClass->FindFunctionByName(GET_FUNCTION_NAME_CHECKED(UMagnusNodesFuncLib_MapHelper, MagnusLoop_Map_GetPair)));
 	Nodes.GetPair->AllocateDefaultPins();
 
-	// Set the correct GetPair function parameter types | 设置正确的GetPair函数参数类型
+	// Set the correct GetPair function parameter types
 	UEdGraphPin* GetPairMapPin = Nodes.GetPair->FindPinChecked(TEXT("TargetMap"), EGPD_Input);
 	GetPairMapPin->PinType.ResetToDefaults();
 	GetPairMapPin->PinType.PinCategory = MapPin->PinType.PinCategory;
@@ -588,7 +590,7 @@ void UMagnusNode_ForEachMap::ExpandNode(FKismetCompilerContext& CompilerContext,
 	GetPairMapPin->PinType.PinValueType.TerminalSubCategory = MapPin->PinType.PinValueType.TerminalSubCategory;
 	GetPairMapPin->PinType.PinValueType.TerminalSubCategoryObject = MapPin->PinType.PinValueType.TerminalSubCategoryObject;
 
-	// Also update the Key and Value pin types | 同样更新Key和Value引脚的类型
+	// Also update the Key and Value pin types
 	UEdGraphPin* KeyPin = Nodes.GetPair->FindPinChecked(TEXT("Key"));
 	KeyPin->PinType.ResetToDefaults();
 	KeyPin->PinType.PinCategory = MapPin->PinType.PinCategory;
@@ -601,20 +603,20 @@ void UMagnusNode_ForEachMap::ExpandNode(FKismetCompilerContext& CompilerContext,
 	ValuePin->PinType.PinSubCategory = MapPin->PinType.PinValueType.TerminalSubCategory;
 	ValuePin->PinType.PinSubCategoryObject = MapPin->PinType.PinValueType.TerminalSubCategoryObject;
 
-	// Connect the Index pin to the loop counter | 连接Index引脚到循环计数器
+	// Connect the Index pin to the loop counter
 	UEdGraphPin* GetPairIndexPin = Nodes.GetPair->FindPinChecked(TEXT("Index"), EGPD_Input);
 	bResult &= Schema->TryCreateConnection(GetPairIndexPin, LoopCounterPin);
 
-	if (!bResult) CompilerContext.MessageLog.Error(TEXT("Failed to connect the GetPair Index pin @@ | 无法连接GetPair的Index引脚"), this);
+	if (!bResult) CompilerContext.MessageLog.Error(TEXT("Failed to connect the GetPair Index pin @@"), this);
 
-	// Connect the GetPair exec pin | 连接GetPair的执行引脚
+	// Connect the GetPair exec pin
 	UEdGraphPin* GetPairExecPin = Nodes.GetPair->GetExecPin();
 	UEdGraphPin* GetPairThenPin = Nodes.GetPair->GetThenPin();
 	bResult &= Schema->TryCreateConnection(GetPairExecPin, SequenceThen0Pin);
 
-	if (!bResult) CompilerContext.MessageLog.Error(TEXT("Failed to connect the GetPair (map key-value) node @@ | 无法连接获取Map键值对节点"), this);
+	if (!bResult) CompilerContext.MessageLog.Error(TEXT("Failed to connect the GetPair (map key-value) node @@"), this);
 
-	// Batch-connect the pins in one go | 一次性批量连接引脚
+	// Batch-connect the pins in one go
 	CompilerContext.CopyPinLinksToIntermediate(*MapPin, *LengthTargetMapPin);
 	CompilerContext.CopyPinLinksToIntermediate(*MapPin, *GetPairMapPin);
 
@@ -626,7 +628,7 @@ void UMagnusNode_ForEachMap::ExpandNode(FKismetCompilerContext& CompilerContext,
 	CompilerContext.MovePinLinksToIntermediate(*GetValuePin(), *ValuePin);
 	CompilerContext.MovePinLinksToIntermediate(*GetIndexPin(), *LoopCounterPin);
 
-	// Nodes that need reconstruction | 重构需要的节点
+	// Nodes that need reconstruction
 	TArray<UK2Node_CallFunction*> NodesToReconstruct = { Nodes.Length, Nodes.GetPair };
 	if (Reverse) NodesToReconstruct.Add(Nodes.LengthMinus1);
 	for (UK2Node_CallFunction* Node : NodesToReconstruct)
@@ -639,5 +641,7 @@ void UMagnusNode_ForEachMap::ExpandNode(FKismetCompilerContext& CompilerContext,
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
+
+#undef LOCTEXT_NAMESPACE
 
 #endif

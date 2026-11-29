@@ -16,7 +16,6 @@ class FBlueprintActionDatabaseRegistrar;
 /**
  * Pure node that outputs a single FName literal picked from the FlagRegistry dropdown.
  * Follows UK2Node_EnumLiteral pattern: input pin (with dropdown) → output pin.
- * | 纯节点，从下拉列表选择一个旗标名，输出 FName。仿 UK2Node_EnumLiteral 模式。
  */
 UCLASS()
 class MASSAPIUNCOOKED_API UK2Node_MakeLiteralFlagName : public UK2Node

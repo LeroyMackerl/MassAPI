@@ -16,11 +16,11 @@
 
 void FMassAPIUncookedModule::StartupModule()
 {
-	// Register Pin Factory | 注册引脚工厂
+	// Register Pin Factory
 	MassAPIPinFactory = MakeShareable(new FMassAPIPinFactory());
 	FEdGraphUtilities::RegisterVisualPinFactory(MassAPIPinFactory);
 
-	// Register property customization for query struct flag arrays | 注册查询结构体旗标数组属性定制
+	// Register property customization for query struct flag arrays
 	FPropertyEditorModule& PropertyModule = FModuleManager::LoadModuleChecked<FPropertyEditorModule>("PropertyEditor");
 	PropertyModule.RegisterCustomPropertyTypeLayout("FEntityQuery", FOnGetPropertyTypeCustomizationInstance::CreateStatic(&FMassBattleFlagPropertyCustomization::MakeInstance));
 	PropertyModule.RegisterCustomPropertyTypeLayout("FMassBattleQuery", FOnGetPropertyTypeCustomizationInstance::CreateStatic(&FMassBattleFlagPropertyCustomization::MakeInstance));
@@ -28,14 +28,14 @@ void FMassAPIUncookedModule::StartupModule()
 
 void FMassAPIUncookedModule::ShutdownModule()
 {
-	// Unregister Pin Factory | 注销引脚工厂
+	// Unregister Pin Factory
 	if (MassAPIPinFactory.IsValid())
 	{
 		FEdGraphUtilities::UnregisterVisualPinFactory(MassAPIPinFactory);
 		MassAPIPinFactory.Reset();
 	}
 
-	// Unregister property customizations | 注销属性定制
+	// Unregister property customizations
 	if (FModuleManager::Get().IsModuleLoaded("PropertyEditor"))
 	{
 		FPropertyEditorModule& PropertyModule = FModuleManager::GetModuleChecked<FPropertyEditorModule>("PropertyEditor");

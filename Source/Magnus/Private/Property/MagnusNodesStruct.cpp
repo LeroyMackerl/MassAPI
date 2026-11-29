@@ -6,6 +6,8 @@
 #include "Property/MagnusNodesStruct.h"
 #include "UObject/TextProperty.h"
 
+#define LOCTEXT_NAMESPACE "MagnusNodesStruct"
+
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 #if WITH_EDITOR
@@ -14,7 +16,7 @@
 
 TMap<FName, FPropertyFilterFunc>& FStructMemberPropertyFilterRegistry::GetFilterMap()
 {
-	// Static local — thread-safe and lazily initialized | 静态局部变量，线程安全且懒加载
+	// Static local — thread-safe and lazily initialized
 	static TMap<FName, FPropertyFilterFunc> FilterMap;
 	return FilterMap;
 }
@@ -52,7 +54,7 @@ FText FStructMemberTreeNode::GetPropertyTypeText() const
 {
 	if (!Property)
 	{
-		return FText::FromString(TEXT("Unknown"));
+		return LOCTEXT("UnknownPropertyType", "Unknown");
 	}
 
 	return FText::FromString(Property->GetCPPType());
@@ -70,7 +72,7 @@ void* FStructMemberTreeNode::GetMemberDataPtr(void* StructData) const
 		return nullptr;
 	}
 
-	// Compute the final data pointer via the offset path | 使用偏移路径计算最终的数据指针
+	// Compute the final data pointer via the offset path
 	uint8* DataPtr = static_cast<uint8*>(StructData);
 
 	for (int32 Offset : PropertyOffsets)
@@ -88,7 +90,7 @@ const void* FStructMemberTreeNode::GetMemberDataPtr(const void* StructData) cons
 		return nullptr;
 	}
 
-	// Compute the final data pointer via the offset path | 使用偏移路径计算最终的数据指针
+	// Compute the final data pointer via the offset path
 	const uint8* DataPtr = static_cast<const uint8*>(StructData);
 
 	for (int32 Offset : PropertyOffsets)
@@ -103,16 +105,16 @@ FString FStructMemberTreeNode::GetMemberValueAsString(const void* StructData) co
 {
 	if (!StructData || !Property)
 	{
-		return TEXT("Invalid");
+		return LOCTEXT("InvalidMemberValue", "Invalid").ToString();
 	}
 
 	const void* MemberDataPtr = GetMemberDataPtr(StructData);
 	if (!MemberDataPtr)
 	{
-		return TEXT("Invalid Ptr");
+		return LOCTEXT("InvalidMemberDataPointer", "Invalid Ptr").ToString();
 	}
 
-	// Export the property value as a string | 将属性值导出为字符串
+	// Export the property value as a string
 	FString ValueString;
 	Property->ExportTextItem_Direct(ValueString, MemberDataPtr, nullptr, nullptr, PPF_None);
 
@@ -126,7 +128,7 @@ FString FStructMemberTreeNode::GetGraphPinClassName() const
 		return TEXT("SGraphPin");
 	}
 
-	// Return the matching GraphPin class name by property type | 根据属性类型返回对应的 GraphPin 类名
+	// Return the matching GraphPin class name by property type
 	if (Property->IsA<FBoolProperty>())
 	{
 		return TEXT("SGraphPinBool");
@@ -165,7 +167,7 @@ FString FStructMemberTreeNode::GetGraphPinClassName() const
 		{
 			FName StructName = StructProperty->Struct->GetFName();
 
-			// Common struct types | 常见的结构体类型
+			// Common struct types
 			if (StructName == NAME_Vector)
 			{
 				return TEXT("SGraphPinVector");
@@ -209,8 +211,10 @@ FString FStructMemberTreeNode::GetGraphPinClassName() const
 		return TEXT("SGraphPinArray");
 	}
 
-	// Default fallback | 默认
+	// Default fallback
 	return TEXT("SGraphPin");
 }
+
+#undef LOCTEXT_NAMESPACE
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————

@@ -17,15 +17,17 @@
 #include "MassAPIWorldContextPin.h"
 #include "K2Node_CallFunction.h"
 
+#define LOCTEXT_NAMESPACE "K2Node_HasMassFlagByName"
+
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 namespace UK2Node_HasMassFlagByNameHelper
 {
-	static const TMap<EMassFragmentSourceDataType, FString> DataSourceTypeTitles =
+	static const TMap<EMassFragmentSourceDataType, FText> DataSourceTypeTitles =
 	{
-		{ EMassFragmentSourceDataType::None,				TEXT("HasMassFlag") },
-		{ EMassFragmentSourceDataType::EntityHandle,		TEXT("HasMassFlag-Entity") },
-		{ EMassFragmentSourceDataType::EntityTemplateData,	TEXT("HasMassFlag-Template") }
+		{ EMassFragmentSourceDataType::None,				LOCTEXT("NodeTitle_None", "HasMassFlag") },
+		{ EMassFragmentSourceDataType::EntityHandle,		LOCTEXT("NodeTitle_Entity", "HasMassFlag-Entity") },
+		{ EMassFragmentSourceDataType::EntityTemplateData,	LOCTEXT("NodeTitle_Template", "HasMassFlag-Template") }
 	};
 
 	static const TMap<EMassFragmentSourceDataType, FLinearColor> DataSourceIconColors =
@@ -47,17 +49,17 @@ namespace UK2Node_HasMassFlagByNameHelper
 
 FText UK2Node_HasMassFlagByName::GetNodeTitle(ENodeTitleType::Type TitleType) const
 {
-	return FText::FromString(UK2Node_HasMassFlagByNameHelper::DataSourceTypeTitles.FindRef(CachedDataSourceType));
+	return UK2Node_HasMassFlagByNameHelper::DataSourceTypeTitles.FindRef(CachedDataSourceType);
 }
 
 FText UK2Node_HasMassFlagByName::GetMenuCategory() const
 {
-	return FText::FromString(TEXT("MassAPI|Flag"));
+	return LOCTEXT("MenuCategory_Flag", "MassAPI|Flag");
 }
 
 FText UK2Node_HasMassFlagByName::GetTooltipText() const
 {
-	return FText::FromString(TEXT("Check if an entity or entity template has a named flag (FName). | 按名称检查旗标。"));
+	return LOCTEXT("Tooltip", "Check if an entity or entity template has a named flag (FName).");
 }
 
 FSlateIcon UK2Node_HasMassFlagByName::GetIconAndTint(FLinearColor& OutColor) const
@@ -74,17 +76,17 @@ FLinearColor UK2Node_HasMassFlagByName::GetNodeTitleColor() const
 
 void UK2Node_HasMassFlagByName::AllocateDefaultPins()
 {
-	// Pure node, no exec pins | 纯节点，无执行引脚
+	// Pure node, no exec pins
 
 	UEdGraphPin* DataSourcePin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Wildcard, DataSourcePinName());
 	DataSourcePin->PinType.bIsConst = true;
 
-	// Flag pin — FName type | FName 类型旗标引脚
+	// Flag pin — FName type
 	UEdGraphPin* FlagPin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Name, NAME_None, FlagPinName());
 
 	CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Boolean, ReturnValuePinName());
 
-	// Optional WorldContext pass-through pin | 可选 WorldContext 透传引脚
+	// Optional WorldContext pass-through pin
 	if (bShowWorldContext)
 	{
 		MassAPIWorldContext::CreateOn(this);
@@ -126,7 +128,7 @@ bool UK2Node_HasMassFlagByName::IsConnectionDisallowed(const UEdGraphPin* MyPin,
 	{
 		if (OtherPin->PinType.PinCategory == UEdGraphSchema_K2::PC_Wildcard)
 		{
-			OutReason = TEXT("DataSource cannot connect to Wildcard. It must be either FEntityHandle or FEntityTemplateData.");
+			OutReason = LOCTEXT("DataSourceWildcardDisallowed", "DataSource cannot connect to Wildcard. It must be either FEntityHandle or FEntityTemplateData.").ToString();
 			return true;
 		}
 
@@ -134,13 +136,13 @@ bool UK2Node_HasMassFlagByName::IsConnectionDisallowed(const UEdGraphPin* MyPin,
 		{
 			if (PinStruct != FEntityHandle::StaticStruct() && PinStruct != FEntityTemplateData::StaticStruct())
 			{
-				OutReason = TEXT("DataSource must be either FEntityHandle or FEntityTemplateData.");
+				OutReason = LOCTEXT("DataSourceMustBeHandleOrTemplate", "DataSource must be either FEntityHandle or FEntityTemplateData.").ToString();
 				return true;
 			}
 		}
 		else
 		{
-			OutReason = TEXT("DataSource must be either FEntityHandle or FEntityTemplateData.");
+			OutReason = LOCTEXT("DataSourceMustBeHandleOrTemplate", "DataSource must be either FEntityHandle or FEntityTemplateData.").ToString();
 			return true;
 		}
 	}
@@ -208,7 +210,7 @@ void UK2Node_HasMassFlagByName::PostEditChangeProperty(FPropertyChangedEvent& Pr
 {
 	if (PropertyChangedEvent.Property && PropertyChangedEvent.Property->GetFName() == GET_MEMBER_NAME_CHECKED(UK2Node_HasMassFlagByName, bShowWorldContext))
 	{
-		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin | 外科手术式增删引脚 —— 复刻插件内已验证的 bDeferred 模式
+		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin
 		MassAPIWorldContext::SyncPinOn(this, bShowWorldContext);
 		if (UEdGraph* Graph = GetGraph())
 		{
@@ -239,7 +241,7 @@ virtual void Compile() override
 
 	if (OwnerNode->CachedDataSourceType == EMassFragmentSourceDataType::None)
 	{
-		CompilerContext.MessageLog.Error(TEXT("DataSource must be connected to either FEntityHandle or FEntityTemplateData. @@"), OwnerNode);
+		CompilerContext.MessageLog.Error(*LOCTEXT("Compile_DataSourceNotConnected", "DataSource must be connected to either FEntityHandle or FEntityTemplateData. @@").ToString(), OwnerNode);
 		return;
 	}
 
@@ -273,5 +275,7 @@ virtual void Compile() override
 }
 
 HNCH_EndExpandNode(UK2Node_HasMassFlagByName)
+
+#undef LOCTEXT_NAMESPACE
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————

@@ -15,6 +15,8 @@
 #include "NodeCompiler/Magnus_HyperNodeCompilerHandler.h"
 #include "FuncLib/MagnusFuncLib_Map.h"
 
+#define LOCTEXT_NAMESPACE "MagnusNode_MapIdentical"
+
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 // namespace MapIdenticalHelper removed since we now use static FName functions
@@ -25,22 +27,22 @@
 
 FText UMagnusNode_MapIdentical::GetNodeTitle(ENodeTitleType::Type TitleType) const
 {
-	return FText::FromString(TEXT("Identical"));
+	return LOCTEXT("NodeTitle", "Identical");
 }
 
 FText UMagnusNode_MapIdentical::GetCompactNodeTitle() const
 {
-	return FText::FromString(TEXT("IDENTICAL"));
+	return LOCTEXT("CompactNodeTitle", "IDENTICAL");
 }
 
 FText UMagnusNode_MapIdentical::GetTooltipText() const
 {
-	return FText::FromString(TEXT("Checks whether or not two maps are completely identical."));
+	return LOCTEXT("Tooltip", "Checks whether or not two maps are completely identical.");
 }
 
 FText UMagnusNode_MapIdentical::GetMenuCategory() const
 {
-	return FText::FromString(TEXT("Utilities|Magnus"));
+	return LOCTEXT("MenuCategory", "Utilities|Magnus");
 }
 
 FSlateIcon UMagnusNode_MapIdentical::GetIconAndTint(FLinearColor& OutColor) const
@@ -216,5 +218,7 @@ HNCH_EndExpandNode(UMagnusNode_MapIdentical)
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
+
+#undef LOCTEXT_NAMESPACE
 
 #endif

@@ -13,6 +13,8 @@
 #include "Kismet2/CompilerResultsLog.h"
 #include "KismetCompiler.h"
 
+#define LOCTEXT_NAMESPACE "K2Node_GetStructMember"
+
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 //================ Pin.Management																				========
@@ -21,17 +23,17 @@
 
 void UK2Node_GetStructMember::AllocateDefaultPins()
 {
-	// Create the input pin: Struct (type determined by MemberReference) | 创建输入引脚：Struct (根据 MemberReference 确定类型)
+	// Create the input pin: Struct (type determined by MemberReference)
 	UEdGraphPin* StructInputPin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Wildcard, UK2Node_GetStructMember::StructPinName());
 	StructInputPin->PinType.bIsReference = true;
 
-	// Create the output pin: FieldValue (type determined by MemberReference) | 创建输出引脚：FieldValue (根据 MemberReference 确定类型)
+	// Create the output pin: FieldValue (type determined by MemberReference)
 	UEdGraphPin* FieldOutputPin = CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Wildcard, UK2Node_GetStructMember::MemberPinName());
-	FieldOutputPin->PinType.bIsReference = true;  // output pin must be a reference type | 输出引脚必须是引用类型
+	FieldOutputPin->PinType.bIsReference = true;  // output pin must be a reference type
 
 	Super::AllocateDefaultPins();
 
-	// Update pin types according to MemberReference | 根据 MemberReference 更新引脚类型
+	// Update pin types according to MemberReference
 	OnMemberReferenceChanged();
 }
 
@@ -46,7 +48,7 @@ void UK2Node_GetStructMember::PostReconstructNode()
 {
 	Super::PostReconstructNode();
 
-	// Update pin types after reconstruction | 重建后更新引脚类型
+	// Update pin types after reconstruction
 	OnMemberReferenceChanged();
 }
 
@@ -66,33 +68,34 @@ void UK2Node_GetStructMember::PinTypeChanged(UEdGraphPin* Pin)
 
 bool UK2Node_GetStructMember::IsConnectionDisallowed(const UEdGraphPin* MyPin, const UEdGraphPin* OtherPin, FString& OutReason) const
 {
-	// Disallow connections if it is an output pin and Wildcard | 如果是输出引脚且为 Wildcard，不允许连接
+	// Disallow connections if it is an output pin and Wildcard
 	if (MyPin && MyPin->PinName == MemberPinName() && MyPin->Direction == EGPD_Output)
 	{
 		if (MyPin->PinType.PinCategory == UEdGraphSchema_K2::PC_Wildcard)
 		{
-			OutReason = TEXT("Please select a member in the Details panel first.");
+			OutReason = LOCTEXT("SelectMemberFirst", "Please select a member in the Details panel first.").ToString();
 			return true;
 		}
 	}
 
-	// Restrict the input pin to connect only to the correct struct type | 限制输入引脚只能连接正确的结构体类型
+	// Restrict the input pin to connect only to the correct struct type
 	if (MyPin && MyPin->PinName == StructPinName())
 	{
-		// If the input pin already has a type (set from MemberReference), check type match | 如果输入引脚已经有类型（从 MemberReference 设置），检查类型匹配
+		// If the input pin already has a type (set from MemberReference), check type match
 		if (MyPin->PinType.PinCategory == UEdGraphSchema_K2::PC_Struct)
 		{
 			if (OtherPin->PinType.PinCategory != UEdGraphSchema_K2::PC_Struct ||
 				OtherPin->PinType.PinSubCategoryObject != MyPin->PinType.PinSubCategoryObject)
 			{
 				UScriptStruct* ExpectedStruct = Cast<UScriptStruct>(MyPin->PinType.PinSubCategoryObject.Get());
-				if (ExpectedStruct)
+				if (::IsValid(ExpectedStruct))
 				{
-					OutReason = FString::Printf(TEXT("Input must be of type '%s'."), *ExpectedStruct->GetName());
+					OutReason = FText::Format(LOCTEXT("InputMustBeOfType", "Input must be of type '{0}'."),
+						FText::FromString(ExpectedStruct->GetName())).ToString();
 				}
 				else
 				{
-					OutReason = TEXT("Struct type mismatch.");
+					OutReason = LOCTEXT("StructTypeMismatch", "Struct type mismatch.").ToString();
 				}
 				return true;
 			}
@@ -106,28 +109,28 @@ void UK2Node_GetStructMember::NotifyPinConnectionListChanged(UEdGraphPin* Pin)
 {
 	Super::NotifyPinConnectionListChanged(Pin);
 
-	// When the Struct pin connection changes, sync the type and update MemberReference | 当 Struct 引脚连接改变时，同步类型并更新 MemberReference
+	// When the Struct pin connection changes, sync the type and update MemberReference
 	if (Pin && Pin->PinName == UK2Node_GetStructMember::StructPinName())
 	{
 		if (Pin->LinkedTo.Num() > 0)
 		{
-			// Connected: sync the type | 有连接，同步类型
+			// Connected: sync the type
 			UEdGraphPin* LinkedPin = Pin->LinkedTo[0];
 			if (LinkedPin && LinkedPin->PinType.PinSubCategoryObject.IsValid())
 			{
 				UScriptStruct* ConnectedStructType = Cast<UScriptStruct>(LinkedPin->PinType.PinSubCategoryObject.Get());
-				if (ConnectedStructType)
+				if (::IsValid(ConnectedStructType))
 				{
-					// Update the pin type | 更新引脚类型
+					// Update the pin type
 					Pin->PinType = LinkedPin->PinType;
 					Pin->PinType.bIsReference = true;
 
-					// Sync to MemberReference.StructType | 同步到 MemberReference.StructType
+					// Sync to MemberReference.StructType
 					if (StructMemberReference.StructType != ConnectedStructType)
 					{
 						StructMemberReference.StructType = ConnectedStructType;
 
-						// If the current MemberPath is invalid in the new struct, clear it | 如果当前的 MemberPath 在新结构体中无效，清空它
+						// If the current MemberPath is invalid in the new struct, clear it
 						if (!StructMemberReference.MemberPath.IsEmpty())
 						{
 							FProperty* Property = StructMemberHelper::FindPropertyBySinglePath(ConnectedStructType, StructMemberReference.MemberPath);
@@ -137,7 +140,7 @@ void UK2Node_GetStructMember::NotifyPinConnectionListChanged(UEdGraphPin* Pin)
 							}
 						}
 
-						// Update the output pin | 更新输出引脚
+						// Update the output pin
 						OnMemberReferenceChanged();
 					}
 
@@ -147,20 +150,20 @@ void UK2Node_GetStructMember::NotifyPinConnectionListChanged(UEdGraphPin* Pin)
 		}
 		else
 		{
-			// Disconnected: reset to Wildcard and clear StructType | 断开连接，重置为 Wildcard 并清空 StructType
+			// Disconnected: reset to Wildcard and clear StructType
 			Pin->PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
 			Pin->PinType.PinSubCategoryObject = nullptr;
 			Pin->PinType.bIsReference = true;
 
-			// Reset StructMemberReference.StructType | 重置 StructMemberReference.StructType
+			// Reset StructMemberReference.StructType
 			if (StructMemberReference.StructType.Get())
 			{
 				StructMemberReference.StructType = nullptr;
 
-				// Clear MemberPath (no struct type anymore) | 清空 MemberPath（因为没有结构体类型了）
+				// Clear MemberPath (no struct type anymore)
 				StructMemberReference.MemberPath.Empty();
 
-				// Update the output pin to Wildcard | 更新输出引脚为 Wildcard
+				// Update the output pin to Wildcard
 				OnMemberReferenceChanged();
 			}
 
@@ -182,7 +185,7 @@ void UK2Node_GetStructMember::ValidateNodeDuringCompilation(class FCompilerResul
 	}
 
 	UScriptStruct* StructType = StructMemberReference.StructType.Get();
-	if (!StructType)
+	if (!::IsValid(StructType))
 	{
 		MessageLog.Error(TEXT("Struct type is invalid. @@"), this);
 		return;
@@ -208,7 +211,7 @@ void UK2Node_GetStructMember::ValidateNodeDuringCompilation(class FCompilerResul
 
 UScriptStruct* UK2Node_GetStructMember::GetStructType() const
 {
-	// Get the struct type only from MemberReference | 只从 MemberReference 获取结构体类型
+	// Get the struct type only from MemberReference
 	return StructMemberReference.StructType.Get();
 }
 
@@ -220,12 +223,12 @@ FProperty* UK2Node_GetStructMember::GetPropertyFromMemberReference() const
 	}
 
 	UScriptStruct* StructType = GetStructType();
-	if (!StructType)
+	if (!::IsValid(StructType))
 	{
 		return nullptr;
 	}
 
-	// Find the property using MemberPath | 使用 MemberPath 查找属性
+	// Find the property using MemberPath
 	return StructMemberHelper::FindPropertyBySinglePath(StructType, StructMemberReference.MemberPath);
 }
 
@@ -237,24 +240,24 @@ void UK2Node_GetStructMember::SetMemberPath(const FString& InMemberPath)
 
 void UK2Node_GetStructMember::OnMemberReferenceChanged()
 {
-	// Update the input pin type | 更新输入引脚类型
+	// Update the input pin type
 	if (UEdGraphPin* StructInputPin = FindPin(StructPinName()))
 	{
 		UScriptStruct* StructType = GetStructType();
 
-		// If the pin is not connected, set its type from MemberReference | 如果引脚没有连接，根据 MemberReference 设置引脚类型
+		// If the pin is not connected, set its type from MemberReference
 		if (StructInputPin->LinkedTo.Num() == 0)
 		{
-			if (StructType)
+			if (::IsValid(StructType))
 			{
-				// Set the input pin to the specified struct type | 设置输入引脚为指定的结构体类型
+				// Set the input pin to the specified struct type
 				StructInputPin->PinType.PinCategory = UEdGraphSchema_K2::PC_Struct;
 				StructInputPin->PinType.PinSubCategoryObject = StructType;
 				StructInputPin->PinType.bIsReference = true;
 			}
 			else
 			{
-				// No struct type: set to Wildcard | 没有结构体类型，设置为 Wildcard
+				// No struct type: set to Wildcard
 				StructInputPin->PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
 				StructInputPin->PinType.PinSubCategoryObject = nullptr;
 				StructInputPin->PinType.bIsReference = true;
@@ -262,7 +265,7 @@ void UK2Node_GetStructMember::OnMemberReferenceChanged()
 		}
 	}
 
-	// Update the output pin type | 更新输出引脚类型
+	// Update the output pin type
 	UEdGraphPin* FieldOutputPin = FindPin(MemberPinName());
 	if (!FieldOutputPin)
 	{
@@ -271,7 +274,7 @@ void UK2Node_GetStructMember::OnMemberReferenceChanged()
 
 	bool bPinTypeChanged = false;
 
-	// If MemberReference is invalid, set the output to Wildcard | 如果 MemberReference 无效，设置输出为 Wildcard
+	// If MemberReference is invalid, set the output to Wildcard
 	if (!StructMemberReference.IsValid())
 	{
 		if (FieldOutputPin->PinType.PinCategory != UEdGraphSchema_K2::PC_Wildcard)
@@ -285,7 +288,7 @@ void UK2Node_GetStructMember::OnMemberReferenceChanged()
 	}
 	else
 	{
-		// MemberReference present: update the output pin type | 有 MemberReference，更新输出引脚类型
+		// MemberReference present: update the output pin type
 		FProperty* Property = GetPropertyFromMemberReference();
 		if (Property && StructMemberHelper::CanCreatePinForProperty(Property))
 		{
@@ -294,33 +297,33 @@ void UK2Node_GetStructMember::OnMemberReferenceChanged()
 
 			if (Schema->ConvertPropertyToPinType(Property, /*out*/ NewPinType))
 			{
-				// Check whether the type changed | 检查类型是否改变
+				// Check whether the type changed
 				if (FieldOutputPin->PinType != NewPinType)
 				{
-					// Type mismatch: break the connections | 类型不匹配，断开连接
+					// Type mismatch: break the connections
 					if (FieldOutputPin->LinkedTo.Num() > 0)
 					{
 						FieldOutputPin->BreakAllPinLinks();
 					}
 
 					FieldOutputPin->PinType = NewPinType;
-					FieldOutputPin->PinType.bIsReference = true;  // force set to a reference type | 强制设置为引用类型
+					FieldOutputPin->PinType.bIsReference = true;  // force set to a reference type
 					bPinTypeChanged = true;
 				}
 
-				// Always update the pin display name (even if the type is unchanged) | 始终更新引脚显示名称（即使类型未改变）
+				// Always update the pin display name (even if the type is unchanged)
 				FText NewFriendlyName = FText::FromString(StructMemberReference.MemberPath);
 
 				if (!FieldOutputPin->PinFriendlyName.EqualTo(NewFriendlyName))
 				{
 					FieldOutputPin->PinFriendlyName = NewFriendlyName;
-					bPinTypeChanged = true; // mark refresh needed | 标记为需要刷新
+					bPinTypeChanged = true; // mark refresh needed
 				}
 			}
 		}
 		else
 		{
-			// Property invalid: set to Wildcard | 属性无效，设置为 Wildcard
+			// Property invalid: set to Wildcard
 			if (FieldOutputPin->PinType.PinCategory != UEdGraphSchema_K2::PC_Wildcard)
 			{
 				FieldOutputPin->BreakAllPinLinks();
@@ -332,13 +335,13 @@ void UK2Node_GetStructMember::OnMemberReferenceChanged()
 		}
 	}
 
-	// Notify node change and blueprint modification immediately | 立即通知节点变化和蓝图修改
+	// Notify node change and blueprint modification immediately
 	if (bPinTypeChanged || GetStructType())
 	{
-		// Force refresh the node display | 强制刷新节点显示
+		// Force refresh the node display
 		GetGraph()->NotifyGraphChanged();
 
-		// Notify the blueprint of structural change | 通知蓝图结构变化
+		// Notify the blueprint of structural change
 		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(GetBlueprint());
 	}
 }
@@ -350,11 +353,11 @@ void UK2Node_GetStructMember::PostEditChangeProperty(FPropertyChangedEvent& Prop
 	const FName PropertyName = (PropertyChangedEvent.Property != nullptr) ? PropertyChangedEvent.Property->GetFName() : NAME_None;
 	const FName MemberPropertyName = (PropertyChangedEvent.MemberProperty != nullptr) ? PropertyChangedEvent.MemberProperty->GetFName() : NAME_None;
 
-	// Check whether StructMemberReference or one of its sub-properties changed | 检查是否是 StructMemberReference 或其子属性发生了变化
+	// Check whether StructMemberReference or one of its sub-properties changed
 	if (PropertyName == GET_MEMBER_NAME_CHECKED(UK2Node_GetStructMember, StructMemberReference) ||
 		MemberPropertyName == GET_MEMBER_NAME_CHECKED(UK2Node_GetStructMember, StructMemberReference))
 	{
-		// Update the pins immediately | 立即更新引脚
+		// Update the pins immediately
 		OnMemberReferenceChanged();
 	}
 }
@@ -376,13 +379,13 @@ public:
 		check(Node);
 
 		UScriptStruct* StructType = Node->GetStructType();
-		if (!StructType)
+		if (!::IsValid(StructType))
 		{
 			CompilerContext.MessageLog.Error(TEXT("Unknown Struct type @@"), Node);
 			return nullptr;
 		}
 
-		// Find the input pin | 找到输入引脚
+		// Find the input pin
 		UEdGraphPin* InputPin = Node->FindPin(UK2Node_GetStructMember::StructPinName());
 		if (!InputPin)
 		{
@@ -390,7 +393,7 @@ public:
 			return nullptr;
 		}
 
-		// Get the input pin Net | 获取输入引脚的 Net
+		// Get the input pin Net
 		UEdGraphPin* Net = FEdGraphUtilities::GetNetFromPin(InputPin);
 		check(Net);
 
@@ -399,13 +402,13 @@ public:
 
 		if (!Term)
 		{
-			// Literals are not allowed | 不允许字面量
+			// Literals are not allowed
 			if ((Net->Direction == EGPD_Input) && (Net->LinkedTo.Num() == 0))
 			{
 				CompilerContext.MessageLog.Error(TEXT("No input Struct connected @@"), Net);
 				return nullptr;
 			}
-			// Standard net registration | 标准注册 net
+			// Standard net registration
 			else
 			{
 				Term = Context.CreateLocalTerminalFromPinAutoChooseScope(Net, Context.NetNameMap->MakeValidName(Net));
@@ -413,9 +416,9 @@ public:
 			Context.NetMap.Add(Net, Term);
 		}
 
-		// Verify the type match | 验证类型匹配
+		// Verify the type match
 		UStruct* StructInTerm = Cast<UStruct>(Term->Type.PinSubCategoryObject.Get());
-		if (!StructInTerm || !StructInTerm->IsChildOf(StructType))
+		if (!::IsValid(StructInTerm) || !StructInTerm->IsChildOf(StructType))
 		{
 			CompilerContext.MessageLog.Error(TEXT("Struct types don't match @@"), Node);
 		}
@@ -431,7 +434,7 @@ public:
 			return;
 		}
 
-		// Check whether it is a nested path (not supported) | 检查是否为嵌套路径（不支持）
+		// Check whether it is a nested path (not supported)
 		if (Node->StructMemberReference.MemberPath.Contains(TEXT(".")))
 		{
 			CompilerContext.MessageLog.Error(TEXT("Nested member paths are not supported. Only first-level members are allowed. @@"), Node);
@@ -454,9 +457,9 @@ public:
 			CompilerContext.MessageLog.Warning(*Message, OutputPin->GetOuter());
 		}
 
-		// Simple access: direct first-level member access | 简单访问：直接第一级成员访问
+		// Simple access: direct first-level member access
 		FBPTerminal* Term = Context.CreateLocalTerminalFromPinAutoChooseScope(OutputPin, OutputPin->PinName.ToString());
-		Term->bPassedByReference = ContextTerm->bPassedByReference;  // inherit the input terminal's by-reference property | 继承输入Terminal的引用属性
+		Term->bPassedByReference = ContextTerm->bPassedByReference;  // inherit the input terminal's by-reference property
 		Term->AssociatedVarProperty = BoundProperty;
 		Context.NetMap.Add(OutputPin, Term);
 		Term->Context = ContextTerm;
@@ -473,7 +476,7 @@ public:
 		check(Node);
 
 		UScriptStruct* StructType = Node->GetStructType();
-		if (!StructType)
+		if (!::IsValid(StructType))
 		{
 			return;
 		}
@@ -496,5 +499,7 @@ FNodeHandlingFunctor* UK2Node_GetStructMember::CreateNodeHandler(FKismetCompiler
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
+
+#undef LOCTEXT_NAMESPACE
 
 #endif

@@ -17,6 +17,8 @@
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/SBoxPanel.h"
 
+#define LOCTEXT_NAMESPACE "MassBattleFlagPropertyCustomization"
+
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 TSharedRef<IPropertyTypeCustomization> FMassBattleFlagPropertyCustomization::MakeInstance()
@@ -47,7 +49,7 @@ void FMassBattleFlagPropertyCustomization::CustomizeChildren(TSharedRef<IPropert
 
 		if (IsFlagArrayProperty(ChildHandle))
 		{
-			// Use FDetailArrayBuilder with per-element ComboBox | 使用 FDetailArrayBuilder，每个元素渲染 ComboBox
+			// Use FDetailArrayBuilder with per-element ComboBox
 			TSharedRef<FDetailArrayBuilder> ArrayBuilder = MakeShareable(new FDetailArrayBuilder(ChildHandle, false, true, true));
 			ArrayBuilder->OnGenerateArrayElementWidget(FOnGenerateArrayElementWidget::CreateSP(this, &FMassBattleFlagPropertyCustomization::OnGenerateFlagArrayElement));
 			ChildBuilder.AddCustomBuilder(ArrayBuilder);
@@ -67,7 +69,7 @@ bool FMassBattleFlagPropertyCustomization::IsFlagArrayProperty(const TSharedRef<
 
 void FMassBattleFlagPropertyCustomization::OnGenerateFlagArrayElement(TSharedRef<IPropertyHandle> ElementHandle, int32 Index, IDetailChildrenBuilder& ChildrenBuilder)
 {
-	// Build flag name options from settings | 从设置构建旗标名选项
+	// Build flag name options from settings
 	TSharedRef< TArray<FName> > Options = MakeShareable(new TArray<FName>());
 	if (const UMassAPIFlagSettings* Settings = GetDefault<UMassAPIFlagSettings>())
 	{
@@ -75,11 +77,11 @@ void FMassBattleFlagPropertyCustomization::OnGenerateFlagArrayElement(TSharedRef
 		Options->Sort([](const FName& A, const FName& B) { return A.FastLess(B); });
 	}
 
-	// Get current value | 获取当前值
+	// Get current value
 	FName CurrentValue;
 	ElementHandle->GetValue(CurrentValue);
 
-	// Find initially selected item | 查找初始选中项
+	// Find initially selected item
 	TSharedPtr<FName> InitiallySelected;
 	for (const FName& Opt : *Options)
 	{
@@ -90,7 +92,7 @@ void FMassBattleFlagPropertyCustomization::OnGenerateFlagArrayElement(TSharedRef
 		}
 	}
 
-	// ComboBox that writes back to the property handle | 下拉框修改属性值
+	// ComboBox that writes back to the property handle
 	ChildrenBuilder.AddCustomRow(ElementHandle->GetPropertyDisplayName())
 		.NameContent()
 		[
@@ -126,12 +128,14 @@ void FMassBattleFlagPropertyCustomization::OnGenerateFlagArrayElement(TSharedRef
 				{
 					FName Val;
 					ElementHandle->GetValue(Val);
-					return Val.IsNone() ? FText::FromString(TEXT("Select Flag...")) : FText::FromName(Val);
+					return Val.IsNone() ? LOCTEXT("SelectFlagPlaceholder", "Select Flag...") : FText::FromName(Val);
 				})
 				.Font(FAppStyle::GetFontStyle(TEXT("PropertyWindow.NormalFont")))
 			]
 		];
 }
 
-//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
+#undef LOCTEXT_NAMESPACE
+
+//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 #endif // WITH_EDITOR

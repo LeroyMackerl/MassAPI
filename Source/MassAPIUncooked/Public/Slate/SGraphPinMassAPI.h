@@ -22,7 +22,7 @@ class UScriptStruct;
 
 #if WITH_EDITOR
 
- // Custom Pin Widget for selecting a Mass Fragment type in Blueprint nodes | 自定义 Pin Widget，用于在蓝图节点中选择 Mass Fragment 类型
+ // Custom Pin Widget for selecting a Mass Fragment type in Blueprint nodes
 class MASSAPIUNCOOKED_API SGraphPinMassFragmentType : public SGraphPin
 {
 public:
@@ -34,43 +34,43 @@ public:
 
 	//================ Construction																					========
 
-	// Construct the widget | 构造 Widget
+	// Construct the widget
 	void Construct(const FArguments& InArgs, UEdGraphPin* InGraphPinObj);
 
 	//================ Widget.Creation																				========
 
 protected:
 
-	// Override the base-class method to create the custom value-display widget | 重写基类方法，创建自定义的值显示 Widget
+	// Override the base-class method to create the custom value-display widget
 	virtual TSharedRef<SWidget> GetDefaultValueWidget() override;
 
 	//================ Event.Handlers																				========
 
-	// When the user clicks the dropdown button | 当用户点击下拉按钮时
+	// When the user clicks the dropdown button
 	TSharedRef<SWidget> OnGetMenuContent();
 
-	// When a Fragment is picked | 当 Fragment 被选择时
+	// When a Fragment is picked
 	void OnFragmentPicked(const UScriptStruct* SelectedFragment);
 
-	// Get the display text of the currently selected Fragment | 获取当前选中的 Fragment 显示文本
+	// Get the display text of the currently selected Fragment
 	FText GetSelectedFragmentText() const;
 
-	// Get the Tooltip of the currently selected Fragment | 获取当前选中的 Fragment Tooltip
+	// Get the Tooltip of the currently selected Fragment
 	FText GetSelectedFragmentTooltip() const;
 
 	//================ Properties.UI																					========
 
-	// Reference to the dropdown button | 下拉按钮的引用
+	// Reference to the dropdown button
 	TSharedPtr<SComboButton> ComboButton;
 
-	// Get the currently selected Fragment | 获取当前选中的 Fragment
+	// Get the currently selected Fragment
 	const UScriptStruct* GetCurrentlySelectedFragment() const;
 
 };
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
-// Custom Pin Widget for selecting a general struct type in Blueprint nodes (not limited to Mass Fragments) | 自定义 Pin Widget，用于在蓝图节点中选择通用结构体类型（不限于 Mass Fragment）
+// Custom Pin Widget for selecting a general struct type in Blueprint nodes (not limited to Mass Fragments)
 class MASSAPIUNCOOKED_API SGraphPinStructType : public SGraphPin
 {
 public:
@@ -82,44 +82,44 @@ public:
 
 	//================ Construction																					========
 
-	// Construct the widget | 构造 Widget
+	// Construct the widget
 	void Construct(const FArguments& InArgs, UEdGraphPin* InGraphPinObj);
 
 	//================ Widget.Creation																				========
 
 protected:
 
-	// Override the base-class method to create the custom value-display widget | 重写基类方法，创建自定义的值显示 Widget
+	// Override the base-class method to create the custom value-display widget
 	virtual TSharedRef<SWidget> GetDefaultValueWidget() override;
 
 	//================ Event.Handlers																				========
 
-	// When the user clicks the dropdown button | 当用户点击下拉按钮时
+	// When the user clicks the dropdown button
 	TSharedRef<SWidget> OnGetMenuContent();
 
-	// When a Struct is picked | 当 Struct 被选择时
+	// When a Struct is picked
 	void OnStructPicked(const UScriptStruct* SelectedStruct);
 
-	// Get the display text of the currently selected Struct | 获取当前选中的 Struct 显示文本
+	// Get the display text of the currently selected Struct
 	FText GetSelectedStructText() const;
 
-	// Get the Tooltip of the currently selected Struct | 获取当前选中的 Struct Tooltip
+	// Get the Tooltip of the currently selected Struct
 	FText GetSelectedStructTooltip() const;
 
 	//================ Properties.UI																					========
 
-	// Reference to the dropdown button | 下拉按钮的引用
+	// Reference to the dropdown button
 	TSharedPtr<SComboButton> ComboButton;
 
-	// Get the currently selected Struct | 获取当前选中的 Struct
+	// Get the currently selected Struct
 	const UScriptStruct* GetCurrentlySelectedStruct() const;
 
 };
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
-// Mass Fragment filter | Mass Fragment 过滤器
-// Used by the StructViewer module; only shows Mass Fragment-related types | 用于 StructViewer 模块，只显示 Mass Fragment 相关的类型
+// Mass Fragment filter
+// Used by the StructViewer module; only shows Mass Fragment-related types
 class MASSAPIUNCOOKED_API FMassFragmentStructFilter : public IStructViewerFilter
 {
 
@@ -127,13 +127,13 @@ public:
 
 	//================ Filter.Override																			========
 
-	// Check whether the given Fragment should be displayed | 检查指定的 Fragment 是否应该被显示
+	// Check whether the given Fragment should be displayed
 	virtual bool IsStructAllowed(
 		const FStructViewerInitializationOptions& InInitOptions,
 		const UScriptStruct* InFragment,
 		TSharedRef<FStructViewerFilterFuncs> InFilterFuncs) override;
 
-	// Check whether an unloaded Fragment should be displayed | 检查未加载的 Fragment 是否应该被显示
+	// Check whether an unloaded Fragment should be displayed
 	virtual bool IsUnloadedStructAllowed(
 		const FStructViewerInitializationOptions& InInitOptions,
 		const FSoftObjectPath& InFragmentPath,
@@ -141,14 +141,14 @@ public:
 
 	//================ Filter.Utilities																			========
 
-	// Check whether it is an allowed Mass Fragment type | 检查是否是允许的 Mass Fragment 类型
+	// Check whether it is an allowed Mass Fragment type
 	bool IsAllowedMassFragmentType(const UScriptStruct* InFragment) const;
 
 };
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
-// Custom Pin Widget for selecting a Mass Tag type in Blueprint nodes | 自定义 Pin Widget，用于在蓝图节点中选择 Mass Tag 类型
+// Custom Pin Widget for selecting a Mass Tag type in Blueprint nodes
 class MASSAPIUNCOOKED_API SGraphPinMassTagType : public SGraphPin
 {
 public:
@@ -160,44 +160,44 @@ public:
 
 	//================ Construction																					========
 
-	// Construct the widget | 构造 Widget
+	// Construct the widget
 	void Construct(const FArguments& InArgs, UEdGraphPin* InGraphPinObj);
 
 	//================ Widget.Creation																				========
 
 protected:
 
-	// Override the base-class method to create the custom value-display widget | 重写基类方法，创建自定义的值显示 Widget
+	// Override the base-class method to create the custom value-display widget
 	virtual TSharedRef<SWidget> GetDefaultValueWidget() override;
 
 	//================ Event.Handlers																				========
 
-	// When the user clicks the dropdown button | 当用户点击下拉按钮时
+	// When the user clicks the dropdown button
 	TSharedRef<SWidget> OnGetMenuContent();
 
-	// When a Tag is picked | 当 Tag 被选择时
+	// When a Tag is picked
 	void OnTagPicked(const UScriptStruct* SelectedTag);
 
-	// Get the display text of the currently selected Tag | 获取当前选中的 Tag 显示文本
+	// Get the display text of the currently selected Tag
 	FText GetSelectedTagText() const;
 
-	// Get the Tooltip of the currently selected Tag | 获取当前选中的 Tag Tooltip
+	// Get the Tooltip of the currently selected Tag
 	FText GetSelectedTagTooltip() const;
 
 	//================ Properties.UI																					========
 
-	// Reference to the dropdown button | 下拉按钮的引用
+	// Reference to the dropdown button
 	TSharedPtr<SComboButton> ComboButton;
 
-	// Get the currently selected Tag | 获取当前选中的 Tag
+	// Get the currently selected Tag
 	const UScriptStruct* GetCurrentlySelectedTag() const;
 
 };
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
-// Mass Tag filter | Mass Tag 过滤器
-// Used by the StructViewer module; only shows Mass Tag-related types | 用于 StructViewer 模块，只显示 Mass Tag 相关的类型
+// Mass Tag filter
+// Used by the StructViewer module; only shows Mass Tag-related types
 class MASSAPIUNCOOKED_API FMassTagStructFilter : public IStructViewerFilter
 {
 
@@ -205,13 +205,13 @@ public:
 
 	//================ Filter.Override																			========
 
-	// Check whether the given Tag should be displayed | 检查指定的 Tag 是否应该被显示
+	// Check whether the given Tag should be displayed
 	virtual bool IsStructAllowed(
 		const FStructViewerInitializationOptions& InInitOptions,
 		const UScriptStruct* InTag,
 		TSharedRef<FStructViewerFilterFuncs> InFilterFuncs) override;
 
-	// Check whether an unloaded Tag should be displayed | 检查未加载的 Tag 是否应该被显示
+	// Check whether an unloaded Tag should be displayed
 	virtual bool IsUnloadedStructAllowed(
 		const FStructViewerInitializationOptions& InInitOptions,
 		const FSoftObjectPath& InTagPath,
@@ -219,14 +219,14 @@ public:
 
 	//================ Filter.Utilities																			========
 
-	// Check whether it is an allowed Mass Tag type | 检查是否是允许的 Mass Tag 类型
+	// Check whether it is an allowed Mass Tag type
 	bool IsAllowedMassTagType(const UScriptStruct* InTag) const;
 
 };
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
-// Custom Pin Widget for selecting named flags from the FlagRegistry settings | 旗标名称下拉选择器
+// Custom Pin Widget for selecting named flags from the FlagRegistry settings
 class MASSAPIUNCOOKED_API SGraphPinFlagNameList : public SGraphPin
 {
 public:
@@ -258,7 +258,7 @@ protected:
 
 	//================ Options.Provider																			========
 
-	// Build options list from settings registry | 从设置注册表构建选项列表
+	// Build options list from settings registry
 	static void RefreshFlagNameOptions(TArray<FName>& OutOptions);
 
 	//================ Properties.UI																					========
@@ -267,7 +267,7 @@ protected:
 
 	TArray<FName> FlagNameOptions;
 
-	// Get currently selected flag name from pin DefaultValue | 获取当前选中的旗标名
+	// Get currently selected flag name from pin DefaultValue
 	FName GetCurrentlySelectedFlagName() const;
 
 };

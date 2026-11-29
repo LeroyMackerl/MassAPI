@@ -25,7 +25,7 @@ FText UK2Node_MakeLiteralFlagName::GetMenuCategory() const
 
 FText UK2Node_MakeLiteralFlagName::GetTooltipText() const
 {
-	return NSLOCTEXT("MassAPI", "MakeLiteralFlagNameTooltip", "Output a flag name literal (FName) picked from the Flag Registry dropdown. | 输出从下拉选择的旗标名。");
+	return NSLOCTEXT("MassAPI", "MakeLiteralFlagNameTooltip", "Output a flag name literal (FName) picked from the Flag Registry dropdown.");
 }
 
 FSlateIcon UK2Node_MakeLiteralFlagName::GetIconAndTint(FLinearColor& OutColor) const
@@ -44,11 +44,11 @@ FLinearColor UK2Node_MakeLiteralFlagName::GetNodeTitleColor() const
 
 void UK2Node_MakeLiteralFlagName::AllocateDefaultPins()
 {
-	// Input pin: FName, dropdown comes from pin factory | 输入引脚：FName，下拉由引脚工厂提供
+	// Input pin: FName, dropdown comes from pin factory
 	UEdGraphPin* InputPin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Name, NAME_None, ValuePinName());
 	InputPin->DefaultValue = TEXT("None");
 
-	// Output pin: FName, pass-through | 输出引脚：FName，透传
+	// Output pin: FName, pass-through
 	CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Name, NAME_None, UEdGraphSchema_K2::PN_ReturnValue);
 
 	Super::AllocateDefaultPins();
@@ -95,16 +95,16 @@ void UK2Node_MakeLiteralFlagName::ExpandNode(FKismetCompilerContext& CompilerCon
 
 	if (InputPin && OutputPin && OutputPin->LinkedTo.Num() > 0)
 	{
-		// Move input connections to a literal FName → wire to output | 将输入端 DefaultValue 字面量连到输出
+		// Move input connections to a literal FName → wire to output
 		if (!InputPin->LinkedTo.Num() && !InputPin->DefaultValue.IsEmpty() && InputPin->DefaultValue != TEXT("None"))
 		{
 			// The pin factory already wrote the selected FName into DefaultValue.
-			// We use MovePinLinksToIntermediate to forward it as a compile-time literal. |
-			// | 引脚工厂已经将选中的 FName 写入了 DefaultValue，编译时作为字面量输出。
+			// Unconnected input: a pure DefaultValue copy forwards the compile-time literal
+			// (MovePinLinksToIntermediate is the pass-through of the connected branch, see below). |
 			OutputPin->DefaultValue = InputPin->DefaultValue;
 		}
 
-		// If the input pin is connected, pass through directly | 如果输入引脚有连接，直接透传
+		// If the input pin is connected, pass through directly
 		if (InputPin->LinkedTo.Num() > 0)
 		{
 			CompilerContext.MovePinLinksToIntermediate(*InputPin, *OutputPin);

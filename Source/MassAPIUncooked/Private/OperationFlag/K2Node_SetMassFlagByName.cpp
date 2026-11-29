@@ -22,6 +22,8 @@
 #include "Kismet/KismetArrayLibrary.h"
 #include "Kismet/KismetMathLibrary.h"
 
+#define LOCTEXT_NAMESPACE "K2Node_SetMassFlagByName"
+
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
@@ -32,7 +34,7 @@ static void SetDelegatePinType(UEdGraphPin* Pin)
 {
 	if (!Pin) { return; }
 	UFunction* Function = UMassAPIFuncLib::StaticClass()->FindFunctionByName(GET_FUNCTION_NAME_CHECKED(UMassAPIFuncLib, SetFragment_Entity_Unified));
-	if (Function)
+	if (::IsValid(Function))
 	{
 		if (FDelegateProperty* DelegateProp = CastField<FDelegateProperty>(Function->FindPropertyByName(TEXT("OnFinished"))))
 		{
@@ -50,13 +52,13 @@ static void SetDelegatePinType(UEdGraphPin* Pin)
 
 namespace UK2Node_SetMassFlagByNameHelper
 {
-	static const TMap<EMassFragmentSourceDataType, FString> DataSourceTypeTitles =
+	static const TMap<EMassFragmentSourceDataType, FText> DataSourceTypeTitles =
 	{
-		{ EMassFragmentSourceDataType::None,					TEXT("SetMassFlag") },
-		{ EMassFragmentSourceDataType::EntityHandle,			TEXT("SetMassFlag-Entity") },
-		{ EMassFragmentSourceDataType::EntityTemplateData,		TEXT("SetMassFlag-Template") },
-		{ EMassFragmentSourceDataType::EntityHandleArray,		TEXT("SetMassFlag-Entities") },
-		{ EMassFragmentSourceDataType::EntityTemplateDataArray,	TEXT("SetMassFlag-Templates") }
+		{ EMassFragmentSourceDataType::None,					LOCTEXT("NodeTitle_None", "SetMassFlag") },
+		{ EMassFragmentSourceDataType::EntityHandle,			LOCTEXT("NodeTitle_Entity", "SetMassFlag-Entity") },
+		{ EMassFragmentSourceDataType::EntityTemplateData,		LOCTEXT("NodeTitle_Template", "SetMassFlag-Template") },
+		{ EMassFragmentSourceDataType::EntityHandleArray,		LOCTEXT("NodeTitle_Entities", "SetMassFlag-Entities") },
+		{ EMassFragmentSourceDataType::EntityTemplateDataArray,	LOCTEXT("NodeTitle_Templates", "SetMassFlag-Templates") }
 	};
 
 	static const TMap<EMassFragmentSourceDataType, FLinearColor> DataSourceIconColors =
@@ -86,25 +88,25 @@ namespace UK2Node_SetMassFlagByNameHelper
 
 FText UK2Node_SetMassFlagByName::GetNodeTitle(ENodeTitleType::Type TitleType) const
 {
-	return FText::FromString(UK2Node_SetMassFlagByNameHelper::DataSourceTypeTitles.FindRef(CachedDataSourceType));
+	return UK2Node_SetMassFlagByNameHelper::DataSourceTypeTitles.FindRef(CachedDataSourceType);
 }
 
 FText UK2Node_SetMassFlagByName::GetMenuCategory() const
 {
-	return FText::FromString(TEXT("MassAPI|Flag"));
+	return LOCTEXT("MenuCategory_Flag", "MassAPI|Flag");
 }
 
 FText UK2Node_SetMassFlagByName::GetTooltipText() const
 {
-	FString Tooltip = TEXT("Set a named flag (FName) on an entity or entity template. Resolves via Project Settings. | 按名称设置旗标。");
+	FText Tooltip = LOCTEXT("Tooltip_Base", "Set a named flag (FName) on an entity or entity template. Resolves via Project Settings.");
 
 	if (CachedDataSourceType == EMassFragmentSourceDataType::EntityHandleArray ||
 		CachedDataSourceType == EMassFragmentSourceDataType::EntityTemplateDataArray)
 	{
-		Tooltip += TEXT(" (Array mode: processes each element in a loop.)");
+		Tooltip = FText::Format(LOCTEXT("Tooltip_ArrayFormat", "{0} (Array mode: processes each element in a loop.)"), Tooltip);
 	}
 
-	return FText::FromString(Tooltip);
+	return Tooltip;
 }
 
 FSlateIcon UK2Node_SetMassFlagByName::GetIconAndTint(FLinearColor& OutColor) const
@@ -129,21 +131,21 @@ void UK2Node_SetMassFlagByName::AllocateDefaultPins()
 	CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Exec, UEdGraphSchema_K2::PN_Execute);
 	CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Exec, UEdGraphSchema_K2::PN_Then);
 
-	// DataSource wildcard pin | DataSource 通配符引脚
+	// DataSource wildcard pin
 	UEdGraphPin* DataSourcePin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Wildcard, DataSourcePinName());
 	DataSourcePin->PinType.bIsReference = true;
 
-	// Flag pin — FName instead of EEntityFlags enum | FName 类型旗标引脚
+	// Flag pin — FName instead of EEntityFlags enum
 	UEdGraphPin* FlagPin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Name, NAME_None, FlagPinName());
 
-	// ReturnValue pin (bool, EntityHandle mode only) | 返回值引脚（仅 EntityHandle 模式）
+	// ReturnValue pin (bool, EntityHandle mode only)
 	CreatePin(EGPD_Output, UEdGraphSchema_K2::PC_Boolean, ReturnValuePinName());
 
-	// Deferred pin (default false) | 延迟标志引脚（默认关闭）
+	// Deferred pin (default false)
 	UEdGraphPin* DeferredPin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Boolean, DeferredPinName());
 	DeferredPin->DefaultValue = TEXT("false");
 
-	// Optional WorldContext pass-through pin | 可选 WorldContext 透传引脚
+	// Optional WorldContext pass-through pin
 	if (bShowWorldContext)
 	{
 		MassAPIWorldContext::CreateOn(this);
@@ -218,7 +220,7 @@ void UK2Node_SetMassFlagByName::PostReconstructNode()
 	UpdateDataSourceType();
 }
 
-//------------------------ Pin.ValueChange ------------------------ | 引脚值变更 ------------------------
+//------------------------ Pin.ValueChange ------------------------
 
 void UK2Node_SetMassFlagByName::PinDefaultValueChanged(UEdGraphPin* Pin)
 {
@@ -259,7 +261,7 @@ bool UK2Node_SetMassFlagByName::IsConnectionDisallowed(const UEdGraphPin* MyPin,
 	{
 		if (OtherPin->PinType.PinCategory == UEdGraphSchema_K2::PC_Wildcard)
 		{
-			OutReason = TEXT("DataSource cannot connect to Wildcard. It must be either FEntityHandle or FEntityTemplateData.");
+			OutReason = LOCTEXT("DataSourceWildcardDisallowed", "DataSource cannot connect to Wildcard. It must be either FEntityHandle or FEntityTemplateData.").ToString();
 			return true;
 		}
 
@@ -267,13 +269,13 @@ bool UK2Node_SetMassFlagByName::IsConnectionDisallowed(const UEdGraphPin* MyPin,
 		{
 			if (PinStruct != FEntityHandle::StaticStruct() && PinStruct != FEntityTemplateData::StaticStruct())
 			{
-				OutReason = TEXT("DataSource must be either FEntityHandle or FEntityTemplateData.");
+				OutReason = LOCTEXT("DataSourceMustBeHandleOrTemplate", "DataSource must be either FEntityHandle or FEntityTemplateData.").ToString();
 				return true;
 			}
 		}
 		else
 		{
-			OutReason = TEXT("DataSource must be either FEntityHandle or FEntityTemplateData.");
+			OutReason = LOCTEXT("DataSourceMustBeHandleOrTemplate", "DataSource must be either FEntityHandle or FEntityTemplateData.").ToString();
 			return true;
 		}
 	}
@@ -400,7 +402,7 @@ void UK2Node_SetMassFlagByName::PostEditChangeProperty(FPropertyChangedEvent& Pr
 {
 	if (PropertyChangedEvent.Property && PropertyChangedEvent.Property->GetFName() == GET_MEMBER_NAME_CHECKED(UK2Node_SetMassFlagByName, bShowWorldContext))
 	{
-		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin | 外科手术式增删引脚 —— 复刻插件内已验证的 bDeferred 模式
+		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin
 		MassAPIWorldContext::SyncPinOn(this, bShowWorldContext);
 		if (UEdGraph* Graph = GetGraph())
 		{
@@ -435,7 +437,7 @@ virtual void Compile() override
 
 	if (OwnerNode->CachedDataSourceType == EMassFragmentSourceDataType::None)
 	{
-		CompilerContext.MessageLog.Error(TEXT("DataSource must be connected to either FEntityHandle or FEntityTemplateData. @@"), OwnerNode);
+		CompilerContext.MessageLog.Error(*LOCTEXT("Compile_DataSourceNotConnected", "DataSource must be connected to either FEntityHandle or FEntityTemplateData. @@").ToString(), OwnerNode);
 		return;
 	}
 
@@ -447,7 +449,7 @@ virtual void Compile() override
 		UEdGraphPin* DataSourcePin = ProxyPin(UK2Node_SetMassFlagByName::DataSourcePinName());
 		if (!DataSourcePin || DataSourcePin->LinkedTo.Num() == 0)
 		{
-			CompilerContext.MessageLog.Error(TEXT("DataSource array must be connected. @@"), OwnerNode);
+			CompilerContext.MessageLog.Error(*LOCTEXT("Compile_ArrayNotConnected", "DataSource array must be connected. @@").ToString(), OwnerNode);
 			return;
 		}
 
@@ -460,7 +462,7 @@ virtual void Compile() override
 
 	if (bIsArray)
 	{
-		// ARRAY PATH: Generate ForEach loop | 数组路径：生成 ForEach 循环
+		// ARRAY PATH: Generate ForEach loop
 		bool bIsEntityMode = (OwnerNode->CachedDataSourceType == EMassFragmentSourceDataType::EntityHandleArray);
 
 		UK2Node_TemporaryVariable* LoopCounterNode = SpawnNode<UK2Node_TemporaryVariable>();
@@ -548,7 +550,7 @@ virtual void Compile() override
 	}
 	else
 	{
-		// SINGLE-ENTITY/TEMPLATE PATH: Direct function call | 单实体/模板路径
+		// SINGLE-ENTITY/TEMPLATE PATH: Direct function call
 		UK2Node_CallFunction* SetFunctionNode = nullptr;
 		FString FunctionDataSourcePinName;
 
@@ -596,5 +598,7 @@ virtual void Compile() override
 }
 
 HNCH_EndExpandNode(UK2Node_SetMassFlagByName)
+
+#undef LOCTEXT_NAMESPACE
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————

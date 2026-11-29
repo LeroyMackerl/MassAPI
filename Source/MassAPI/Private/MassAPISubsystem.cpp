@@ -26,7 +26,7 @@ void UMassAPISubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 void UMassAPISubsystem::Deinitialize()
 {
-	// Flush any remaining commands before releasing the buffer | 释放缓冲区前刷新剩余命令
+	// Flush any remaining commands before releasing the buffer
 	if (EntityManager && SharedCommandBuffer)
 	{
 		EntityManager->FlushCommands(SharedCommandBuffer);
@@ -52,9 +52,9 @@ UMassAPISubsystem* UMassAPISubsystem::GetPtr()
 
 UMassAPISubsystem* UMassAPISubsystem::GetPtr(const UObject* WorldContext)
 {
-	if (!WorldContext) return nullptr;
+	if (!::IsValid(WorldContext)) return nullptr;
 	const UWorld* World = GEngine->GetWorldFromContextObject(WorldContext, EGetWorldErrorMode::LogAndReturnNull);
-	if (!World) return nullptr;
+	if (!::IsValid(World)) return nullptr;
 	return World->GetSubsystem<UMassAPISubsystem>();
 }
 
@@ -85,17 +85,17 @@ FMassEntityManager* UMassAPISubsystem::GetEntityManager() const
 	// Since this is a const function, all member variables we modify
 	// from here on MUST be marked as 'mutable'.
 
-	if (!CurrentWorld)
+	if (!::IsValid(CurrentWorld))
 	{
 		CurrentWorld = GetWorld();
 	}
 
-	if (CurrentWorld && !MassEntitySubsystem)
+	if (::IsValid(CurrentWorld) && !::IsValid(MassEntitySubsystem))
 	{
 		MassEntitySubsystem = CurrentWorld->GetSubsystem<UMassEntitySubsystem>();
 	}
 
-	if (MassEntitySubsystem)
+	if (::IsValid(MassEntitySubsystem))
 	{
 		// We use GetMutableEntityManager because the API requires it, but our function remains const.
 		// This is safe because we are only caching a pointer, not changing the logical state of this subsystem.
@@ -277,7 +277,7 @@ void UMassAPISubsystem::BuildEntitiesDefer(FMassExecutionContext& Context, int32
 #if MASSAPI_ENGINE_AT_LEAST(5, 5)
 	Manager->BatchReserveEntities(MakeArrayView(ReservedEntities));
 #else
-	// 5.4 has no batch reserve — loop the singular API. | 5.4 无批量预留 —— 循环单数 API。
+	// 5.4 has no batch reserve — loop the singular API.
 	for (FMassEntityHandle& Entity : ReservedEntities)
 	{
 		Entity = Manager->ReserveEntity();
@@ -318,7 +318,7 @@ void UMassAPISubsystem::BuildEntitiesDefer(FMassExecutionContext& Context, int32
 				UE::Mass::Utils::CreateEntityCollections(Manager, ReservedEntities, FMassArchetypeEntityCollection::NoDuplicates, EntityCollections);
 				Manager.BatchSetEntityFragmentValues(EntityCollections, InitialFragments);
 #else
-				// ≤5.5: no batch-value API — per-entity struct copies. | 无批量赋值 API —— 逐实体结构体拷贝。
+				// ≤5.5: no batch-value API — per-entity struct copies.
 				MassAPIImpl::ApplyInitialFragmentValuesBatch(Manager, ReservedEntities, InitialFragments);
 #endif
 			}
@@ -336,7 +336,7 @@ void UMassAPISubsystem::BuildEntitiesDefer(FMassCommandBuffer& CommandBuffer, in
 #if MASSAPI_ENGINE_AT_LEAST(5, 5)
 	Manager->BatchReserveEntities(MakeArrayView(ReservedEntities));
 #else
-	// 5.4 has no batch reserve — loop the singular API. | 5.4 无批量预留 —— 循环单数 API。
+	// 5.4 has no batch reserve — loop the singular API.
 	for (FMassEntityHandle& Entity : ReservedEntities)
 	{
 		Entity = Manager->ReserveEntity();
@@ -377,7 +377,7 @@ void UMassAPISubsystem::BuildEntitiesDefer(FMassCommandBuffer& CommandBuffer, in
 				UE::Mass::Utils::CreateEntityCollections(Manager, ReservedEntities, FMassArchetypeEntityCollection::NoDuplicates, EntityCollections);
 				Manager.BatchSetEntityFragmentValues(EntityCollections, InitialFragments);
 #else
-				// ≤5.5: no batch-value API — per-entity struct copies. | 无批量赋值 API —— 逐实体结构体拷贝。
+				// ≤5.5: no batch-value API — per-entity struct copies.
 				MassAPIImpl::ApplyInitialFragmentValuesBatch(Manager, ReservedEntities, InitialFragments);
 #endif
 			}
@@ -385,7 +385,6 @@ void UMassAPISubsystem::BuildEntitiesDefer(FMassCommandBuffer& CommandBuffer, in
 }
 
 //----------------------------------------------------------------------//
-// (新) Flag Fragment Operations
 //----------------------------------------------------------------------//
 
 int64 UMassAPISubsystem::GetEntityFlags(FMassEntityHandle EntityHandle) const
@@ -509,7 +508,7 @@ void UMassAPISubsystem::FlushTickCommands()
 	FlushCommandBuffer();
 }
 
-//--------------- Entity ForEach Iteration (cursor-based) | 实体遍历迭代（游标模式）---------------
+//--------------- Entity ForEach Iteration (cursor-based)
 // State stored on subsystem via EntityForEachStates / NextForEachId
 // Native functions live on UMassAPIFuncLib (BeginEntityForEach, AdvanceEntityForEach, etc.)
 

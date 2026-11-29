@@ -14,12 +14,14 @@
 #include "Kismet/BlueprintSetLibrary.h"
 #include "SPinTypeSelector.h"
 
-// Node classes required by the compiler | 编译器需要的节点类
+// Node classes required by the compiler
 #include "K2Node_AssignmentStatement.h"
 #include "K2Node_CallFunction.h"
 #include "K2Node_ExecutionSequence.h"
 #include "K2Node_IfThenElse.h"
 #include "K2Node_TemporaryVariable.h"
+
+#define LOCTEXT_NAMESPACE "MagnusNode_ForEachSet"
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
@@ -31,15 +33,15 @@ FText UMagnusNode_ForEachSet::GetNodeTitle(ENodeTitleType::Type TitleType) const
 {
 	if (NodeTitleText.ToString() == TEXT("Default"))
 	{
-		FString Title = TEXT("For Each Set");
+		FText Title = LOCTEXT("NodeTitle", "For Each Set");
 
-		// Append "With Break" to the title when break is supported | 如果支持中断，则在末尾添加"With Break"
+		// Append "With Break" to the title when break is supported
 		if (CouldBreak)
 		{
-			Title += TEXT(" With Break");
+			Title = FText::Format(LOCTEXT("NodeTitleWithBreak", "{0} With Break"), Title);
 		}
 
-		return FText::FromString(Title);
+		return Title;
 	}
 
 	return NodeTitleText;
@@ -47,12 +49,12 @@ FText UMagnusNode_ForEachSet::GetNodeTitle(ENodeTitleType::Type TitleType) const
 
 FText UMagnusNode_ForEachSet::GetTooltipText() const
 {
-	return FText::FromString(TEXT("Loops through each value in the set."));
+	return LOCTEXT("Tooltip", "Loops through each value in the set.");
 }
 
 FText UMagnusNode_ForEachSet::GetMenuCategory() const
 {
-	return FText::FromString(TEXT("Utilities|Magnus"));
+	return LOCTEXT("MenuCategory", "Utilities|Magnus");
 }
 
 FSlateIcon UMagnusNode_ForEachSet::GetIconAndTint(FLinearColor& OutColor) const
@@ -190,19 +192,19 @@ void UMagnusNode_ForEachSet::RefreshPinType() const
 	UEdGraphPin* SetPin = GetSetPin();
 	UEdGraphPin* ValuePin = GetValuePin();
 
-	// When the Set pin is connected, update its type from the connected pin | 当 Set 引脚已连接时，从连接引脚更新其类型
+	// When the Set pin is connected, update its type from the connected pin
 	if (SetPin->LinkedTo.Num() > 0)
 	{
 		const UEdGraphPin* ConnectedPin = SetPin->LinkedTo[0];
 		if (ConnectedPin && ConnectedPin->PinType.ContainerType == EPinContainerType::Set)
 		{
-			// Update the Set pin type from the connected pin | 从连接引脚更新 Set 引脚类型
+			// Update the Set pin type from the connected pin
 			SetPin->PinType.PinCategory = ConnectedPin->PinType.PinCategory;
 			SetPin->PinType.PinSubCategory = ConnectedPin->PinType.PinSubCategory;
 			SetPin->PinType.PinSubCategoryObject = ConnectedPin->PinType.PinSubCategoryObject;
 			SetPin->PinType.ContainerType = EPinContainerType::Set;
 
-			// Update the Value pin | 更新 Value 引脚
+			// Update the Value pin
 			ValuePin->PinType.PinCategory = ConnectedPin->PinType.PinCategory;
 			ValuePin->PinType.PinSubCategory = ConnectedPin->PinType.PinSubCategory;
 			ValuePin->PinType.PinSubCategoryObject = ConnectedPin->PinType.PinSubCategoryObject;
@@ -212,10 +214,10 @@ void UMagnusNode_ForEachSet::RefreshPinType() const
 		}
 	}
 
-	// No connections — reset to Wildcard and break links | 无连接的情况：重置为Wildcard并断开连接
+	// No connections — reset to Wildcard and break links
 	if (SetPin->LinkedTo.Num() == 0 && ValuePin->LinkedTo.Num() == 0)
 	{
-		// Reset the Set pin | 重置 Set 引脚
+		// Reset the Set pin
 		SetPin->PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
 		SetPin->PinType.PinSubCategory = NAME_None;
 		SetPin->PinType.PinSubCategoryObject = nullptr;
@@ -224,7 +226,7 @@ void UMagnusNode_ForEachSet::RefreshPinType() const
 		SetPin->PinType.PinValueType.TerminalSubCategoryObject = nullptr;
 		SetPin->BreakAllPinLinks(true);
 
-		// Reset the Value pin | 重置 Value 引脚
+		// Reset the Value pin
 		ValuePin->PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
 		ValuePin->PinType.PinSubCategory = NAME_None;
 		ValuePin->PinType.PinSubCategoryObject = nullptr;
@@ -233,18 +235,18 @@ void UMagnusNode_ForEachSet::RefreshPinType() const
 		bNotifyGraphChanged = true;
 	}
 
-	// Only the Set pin connected — update both Set and Value pins | 只有 Set 引脚有连接：同时更新 Set 和 Value 引脚
+	// Only the Set pin connected — update both Set and Value pins
 	else if (SetPin->LinkedTo.Num() > 0 && ValuePin->LinkedTo.Num() == 0)
 	{
 		if (SetPin->LinkedTo[0]->PinType.ContainerType == EPinContainerType::Set)
 		{
-			// Update the Set pin type from the connected pin | 从连接引脚更新 Set 引脚类型
+			// Update the Set pin type from the connected pin
 			SetPin->PinType.PinCategory = SetPin->LinkedTo[0]->PinType.PinCategory;
 			SetPin->PinType.PinSubCategory = SetPin->LinkedTo[0]->PinType.PinSubCategory;
 			SetPin->PinType.PinSubCategoryObject = SetPin->LinkedTo[0]->PinType.PinSubCategoryObject;
 			SetPin->PinType.ContainerType = EPinContainerType::Set;
 
-			// Update the Value pin | 更新 Value 引脚
+			// Update the Value pin
 			ValuePin->PinType.PinCategory = SetPin->LinkedTo[0]->PinType.PinCategory;
 			ValuePin->PinType.PinSubCategory = SetPin->LinkedTo[0]->PinType.PinSubCategory;
 			ValuePin->PinType.PinSubCategoryObject = SetPin->LinkedTo[0]->PinType.PinSubCategoryObject;
@@ -253,16 +255,16 @@ void UMagnusNode_ForEachSet::RefreshPinType() const
 		}
 	}
 
-	// Only the Value pin connected — update both Set and Value pins | 只有 Value 引脚有连接：同时更新 Set 和 Value 引脚
+	// Only the Value pin connected — update both Set and Value pins
 	else if (SetPin->LinkedTo.Num() == 0 && ValuePin->LinkedTo.Num() > 0)
 	{
-		// Update the Set pin type from the connected pin | 从连接引脚更新 Set 引脚类型
+		// Update the Set pin type from the connected pin
 		SetPin->PinType.PinCategory = ValuePin->LinkedTo[0]->PinType.PinCategory;
 		SetPin->PinType.PinSubCategory = ValuePin->LinkedTo[0]->PinType.PinSubCategory;
 		SetPin->PinType.PinSubCategoryObject = ValuePin->LinkedTo[0]->PinType.PinSubCategoryObject;
 		SetPin->PinType.ContainerType = EPinContainerType::Set;
 
-		// Update the Value pin | 更新 Value 引脚
+		// Update the Value pin
 		ValuePin->PinType.PinCategory = ValuePin->LinkedTo[0]->PinType.PinCategory;
 		ValuePin->PinType.PinSubCategory = ValuePin->LinkedTo[0]->PinType.PinSubCategory;
 		ValuePin->PinType.PinSubCategoryObject = ValuePin->LinkedTo[0]->PinType.PinSubCategoryObject;
@@ -270,7 +272,7 @@ void UMagnusNode_ForEachSet::RefreshPinType() const
 		bNotifyGraphChanged = true;
 	}
 
-	// Both pins connected — nothing to do | 两个引脚都有连接：不做处理
+	// Both pins connected — nothing to do
 	if (bNotifyGraphChanged)
 	{
 		GetGraph()->NotifyGraphChanged();
@@ -307,11 +309,11 @@ void UMagnusNode_ForEachSet::ExpandNode(FKismetCompilerContext& CompilerContext,
 {
 	Super::ExpandNode(CompilerContext, SourceGraph);
 
-	// Check whether the Set pin is connected | 检查 Set 引脚是否连接
+	// Check whether the Set pin is connected
 	UEdGraphPin* SetPin = GetSetPin();
 	if (SetPin->LinkedTo.Num() == 0)
 	{
-		CompilerContext.MessageLog.Error(TEXT("Please connect the Set pin @@ | 请连接 Set 引脚"), this);
+		CompilerContext.MessageLog.Error(TEXT("Please connect the Set pin @@"), this);
 		return;
 	}
 
@@ -459,5 +461,7 @@ void UMagnusNode_ForEachSet::ExpandNode(FKismetCompilerContext& CompilerContext,
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
+
+#undef LOCTEXT_NAMESPACE
 
 #endif

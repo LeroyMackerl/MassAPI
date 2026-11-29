@@ -19,7 +19,7 @@
 #include "MassCommandBuffer.h"
 #include "MassExecutionContext.h"
 // TStatId moved between stats headers across versions — 5.6+: StatsSystemTypes.h,
-// 5.4/5.5: Stats.h. | TStatId 跨版本搬家 —— 5.6+ 在 StatsSystemTypes.h，5.4/5.5 在 Stats.h。
+// 5.4/5.5: Stats.h.
 #if MASSAPI_ENGINE_AT_LEAST(5, 6)
 #include "Stats/StatsSystemTypes.h"
 #else
@@ -29,10 +29,9 @@
 #include "MassAPIVersion.h"
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-// Initial-fragment-value application, version-portable | 初值应用，跨版本可移植
+// Initial-fragment-value application, version-portable
 // SetEntityFragmentValues/BatchSetEntityFragmentValues are 5.6+; ≤5.5 falls back
 // to per-fragment struct copies through the public GetFragmentDataStruct path.
-// | 单/批量赋值 API 为 5.6+；≤5.5 退化为经公共 GetFragmentDataStruct 的逐片段拷贝。
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 namespace MassAPIImpl
 {
@@ -52,9 +51,9 @@ namespace MassAPIImpl
 #endif
 	}
 
-	// Matching-entity enumeration, version-portable | 匹配实体枚举，跨版本可移植
+	// Matching-entity enumeration, version-portable
 	// GetMatchingEntityHandles() is 5.6+; ≤5.5 walks the query's chunks through
-	// a local execution context. | 句柄收集为 5.6+；≤5.5 经本地执行上下文遍历查询块。
+	// a local execution context.
 	inline TArray<FMassEntityHandle> CollectMatchingHandles(FMassEntityQuery& Query, FMassEntityManager& Manager)
 	{
 #if MASSAPI_ENGINE_AT_LEAST(5, 6)
@@ -102,7 +101,7 @@ namespace MassAPIImpl
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
-// Per-cursor state shared by ForEachMatchingEntities / ForEachEntityHandle | 每次迭代的游标状态，两种 ForEach 节点共用
+// Per-cursor state shared by ForEachMatchingEntities / ForEachEntityHandle
 struct FEntityForEachState
 {
 	TArray<FEntityHandle> Entities;
@@ -165,13 +164,13 @@ public:
 
 	//----------------- Filters ---------------
 
-	// A contains all of B | A 包含 B 的全部
+	// A contains all of B
 	FORCEINLINE static bool HasAll(const FMassArchetypeCompositionDescriptor& ThisComposition, const FMassArchetypeCompositionDescriptor& OtherComposition)
 	{
 		return HAS_ALL_COMPOSITION(ThisComposition, OtherComposition);
 	}
 
-	// A contains any of B | A 包含 B 的任一
+	// A contains any of B
 	FORCEINLINE static bool HasAny(const FMassArchetypeCompositionDescriptor& ThisComposition, const FMassArchetypeCompositionDescriptor& OtherComposition)
 	{
 		return HAS_ANY_COMPOSITION(ThisComposition, OtherComposition);
@@ -214,10 +213,10 @@ public:
 		return AllResult && AnyResult && NoneResult;
 	}
 
-	/** * Check whether the entity's Composition (Tags / Fragments) matches the query | 检查实体的 Composition (Tags / Fragments) 是否匹配查询
-	 * @param ArchetypeHandle the archetype handle of the entity to check | 要检查的实体的原型句柄
-	 * @param Query the query to match against | 要匹配的查询
-	 * @return true if the Composition matches, false otherwise | 如果 Composition 匹配则返回 true, 否则返回 false
+	/** * Check whether the entity's Composition (Tags / Fragments) matches the query
+	 * @param ArchetypeHandle the archetype handle of the entity to check
+	 * @param Query the query to match against
+	 * @return true if the Composition matches, false otherwise
 	 */
 	FORCEINLINE bool MatchQueryComposition(const FMassArchetypeHandle ArchetypeHandle, const FEntityQuery& Query) const
 	{
@@ -233,50 +232,49 @@ public:
 		return (AllResult && AnyResult && NoneResult);
 	}
 
-	/** * Check whether the entity's Flags match the query | 检查实体的 Flags 是否匹配查询
-	 * @param EntityHandle the handle of the entity to check | 要检查的实体的句柄
-	 * @param Query the query to match against | 要匹配的查询
-	 * @return true if the Flags match, false otherwise | 如果 Flags 匹配则返回 true, 否则返回 false
+	/** * Check whether the entity's Flags match the query
+	 * @param EntityHandle the handle of the entity to check
+	 * @param Query the query to match against
+	 * @return true if the Flags match, false otherwise
 	 */
 	FORCEINLINE bool MatchQueryFlag(const FEntityHandle EntityHandle, const FEntityQuery& Query) const
 	{
 		FMassEntityManager* Manager = GetEntityManager();
 		checkf(Manager, TEXT("EntityManager is not available"));
 
-		// Get the cached bitmask from the query (low bits 0-63) | 从查询中获取缓存的位掩码 (低位 0-63)
+		// Get the cached bitmask from the query (low bits 0-63)
 		const int64 AllFlagsQueryLow = Query.GetAllFlagsBitmask();
 		const int64 AnyFlagsQueryLow = Query.GetAnyFlagsBitmask();
 		const int64 NoneFlagsQueryLow = Query.GetNoneFlagsBitmask();
 
-		// Get the cached bitmask from the query (high bits 64-127) | 从查询中获取缓存的位掩码 (高位 64-127)
+		// Get the cached bitmask from the query (high bits 64-127)
 		const int64 AllFlagsQueryHigh = Query.GetAllFlagsBitmaskHigh();
 		const int64 AnyFlagsQueryHigh = Query.GetAnyFlagsBitmaskHigh();
 		const int64 NoneFlagsQueryHigh = Query.GetNoneFlagsBitmaskHigh();
 
-		// Run the check only when the query has flag bits | 只有在有标志位查询时才执行检查
+		// Run the check only when the query has flag bits
 		if (AllFlagsQueryLow == 0 && AnyFlagsQueryLow == 0 && NoneFlagsQueryLow == 0 &&
 		    AllFlagsQueryHigh == 0 && AnyFlagsQueryHigh == 0 && NoneFlagsQueryHigh == 0)
 		{
-			return true; // no flag query present — always passes | 没有标志位查询，总是通过
+			return true; // no flag query present — always passes
 		}
 
-		// Try to fetch the entity's Flag Fragment | 尝试获取实体的 Flag Fragment
+		// Try to fetch the entity's Flag Fragment
 		const FEntityFlagFragment* FlagFragment = Manager->GetFragmentDataPtr<FEntityFlagFragment>(EntityHandle);
 
-		// An entity without a Flag Fragment is treated as having zero flags | 如果实体没有 Flag Fragment，则认为它的标志位为 0
+		// An entity without a Flag Fragment is treated as having zero flags
 		const int64 EntityFlagsLow = FlagFragment ? FlagFragment->Flags : 0;
 		const int64 EntityFlagsHigh = FlagFragment ? FlagFragment->FlagsHigh : 0;
 
-		// Perform the flag check (low + high bits) | 执行标志位检查 (低位 + 高位)
+		// Perform the flag check (low + high bits)
 		// All flags: must have ALL in both low and high
 		const bool bAllLow = (AllFlagsQueryLow == 0) || ((EntityFlagsLow & AllFlagsQueryLow) == AllFlagsQueryLow);
 		const bool bAllHigh = (AllFlagsQueryHigh == 0) || ((EntityFlagsHigh & AllFlagsQueryHigh) == AllFlagsQueryHigh);
 		const bool bAllFlags = bAllLow && bAllHigh;
 
 		// Any flags: need at least one match across both
-		const bool bAnyPass = (AnyFlagsQueryLow == 0 && AnyFlagsQueryHigh == 0)
-		                    || ((EntityFlagsLow & AnyFlagsQueryLow) != 0)
-		                    || ((EntityFlagsHigh & AnyFlagsQueryHigh) != 0);
+		const bool bAnyPass = (AnyFlagsQueryLow == 0 && AnyFlagsQueryHigh == 0) ||
+			((EntityFlagsLow & AnyFlagsQueryLow) != 0) || ((EntityFlagsHigh & AnyFlagsQueryHigh) != 0);
 
 		// None flags: must NOT have any in either
 		const bool bNoneLow = (NoneFlagsQueryLow == 0) || ((EntityFlagsLow & NoneFlagsQueryLow) == 0);
@@ -287,10 +285,10 @@ public:
 	}
 
 	/**
-	 * Check whether the entity fully matches the query (Composition AND Flags) | 检查实体是否完整匹配查询（包括 Composition 和 Flags）
-	 * @param EntityHandle the handle of the entity to check | 要检查的实体的句柄
-	 * @param Query the query to match against | 要匹配的查询
-	 * @return true if the entity fully matches the query, false otherwise | 如果实体完整匹配查询则返回 true, 否则返回 false
+	 * Check whether the entity fully matches the query (Composition AND Flags)
+	 * @param EntityHandle the handle of the entity to check
+	 * @param Query the query to match against
+	 * @return true if the entity fully matches the query, false otherwise
 	 */
 	FORCEINLINE bool MatchQuery(const FEntityHandle EntityHandle, const FEntityQuery& Query) const
 	{
@@ -302,40 +300,31 @@ public:
 		const FMassArchetypeHandle ArchetypeHandle = Manager->GetArchetypeForEntity(EntityHandle);
 		if (UNLIKELY(!ArchetypeHandle.IsValid())) return false;
 
-		// --- 1. 检查 Composition ---
 		if (!MatchQueryComposition(ArchetypeHandle, Query))
 		{
 			return false;
 		}
 
-		// --- 2. 检查 Flags ---
 		if (!MatchQueryFlag(EntityHandle, Query))
 		{
 			return false;
 		}
 
-		// All checks passed | 所有检查都通过
+		// All checks passed
 		return true;
 	}
 
 	/**
-	 * Per-entity match for the None composition + flags only — the All/Any composition
-	 * match is guaranteed upstream by the hash-grid cell-level check (a cell's Composition
-	 * is the union of its agents', so every agent passes All/Any when its cell does).
-	 * Used by the trace gather hot loop to avoid re-running the composition bit-set
-	 * comparison per candidate. | 仅检查 None 组合 + flags 的逐实体匹配 —— All/Any 组合匹配
-	 * 已由 hash-grid 的 cell 级检查在上游保证（cell Composition 是内部 agent 的并集，
-	 * cell 通过则内部每个 agent 必然通过 All/Any）。trace 收集热循环用它避免每个候选
-	 * 重复执行 composition 位集比较。
-	 * @param EntityHandle 要检查的实体的句柄
-	 * @param Query 要匹配的查询
-	 * @return 匹配返回 true, 否则返回 false
+	 * Per-entity full match of composition (All/Any/None) and flags — all three
+	 * composition lists are checked here per entity; there is no optimized path that
+	 * skips the All/Any comparison on the strength of an upstream (cell/block union)
+	 * guarantee. Used by the trace gather hot loop.
 	 */
-	// Per-entity full match of composition and flags (All/Any/None). Aggregation-level (block/cell) composition | 实体级完整 composition + flags 匹配（All/Any/None）。聚合级（block/cell）composition
-	// is a UNION and can only prune "impossible" cells (missing an All fragment / absent all Any fragments); it | 是并集，只能剪掉"必不可能"的单元（缺某个 All fragment / 全无 Any fragment）；永远不能
-	// can NEVER confirm an entity matches All (union members may each hold a different fragment — e.g. | 确认实体匹配 All（并集成员可能各持不同 fragment —— 如 AllList=敌方队伍 tag 时队友与
-	// teammates and enemies sharing a cell when AllList is the enemy team tag) nor exclude by None (union | 敌人同格），也不能按 None 排除（并集成员可能没有该排除项）。因此必须保留下方完整
-	// members may lack the excluded fragment). The full per-entity check below is required. IsValid intentionally skipped — grid rebuilds from live entities every frame; consumers re-validate. | 逐实体检查。IsValid 有意省略 —— grid 每帧从活实体重建；消费方会重新校验。
+	// Per-entity full match of composition and flags (All/Any/None). Aggregation-level (block/cell) composition
+	// is a UNION and can only prune "impossible" cells (missing an All fragment / absent all Any fragments); it
+	// can NEVER confirm an entity matches All (union members may each hold a different fragment — e.g.
+	// teammates and enemies sharing a cell when AllList is the enemy team tag) nor exclude by None (union
+	// members may lack the excluded fragment). The full per-entity check below is required. IsValid intentionally skipped — grid rebuilds from live entities every frame; consumers re-validate.
 	FORCEINLINE bool MatchQueryCompositionAndFlags(const FEntityHandle EntityHandle, const FEntityQuery& Query) const
 	{
 		FMassEntityManager* Manager = GetEntityManager();
@@ -347,7 +336,6 @@ public:
 		if (UNLIKELY(!ArchetypeHandle.IsValid())) return false;
 
 		// Full composition match — per-entity only (cell/block union cannot confirm All or exclude None)
-		// | 完整 composition 匹配 —— 仅逐实体维度（cell/block 并集不能确认 All 或排除 None）
 		if (UNLIKELY(!Query.AllList.IsEmpty() || !Query.AnyList.IsEmpty() || !Query.NoneList.IsEmpty()))
 		{
 			const FMassArchetypeCompositionDescriptor& Composition = Manager->GetArchetypeComposition(ArchetypeHandle);
@@ -356,7 +344,7 @@ public:
 			if (!Query.NoneList.IsEmpty() && HasAny(Composition, Query.GetNoneComposition())) return false;
 		}
 
-		// Flags — per-entity only | flags —— 仅逐实体维度
+		// Flags — per-entity only
 		if (!MatchQueryFlag(EntityHandle, Query)) return false;
 
 		return true;
@@ -575,7 +563,7 @@ public:
 		}
 
 		// Create the composition descriptor — 5.4's constructor takes 4 bit sets
-		// (no const-shared). | 构造组合描述符 —— 5.4 的构造为 4 位集（无常量共享）。
+		// (no const-shared).
 #if MASSAPI_ENGINE_AT_LEAST(5, 5)
 		FMassArchetypeCompositionDescriptor Composition
 		(
@@ -627,7 +615,7 @@ public:
 #if MASSAPI_ENGINE_AT_LEAST(5, 6)
 			Manager->BatchSetEntityFragmentValues(EntityCollections, FragmentInstances);
 #else
-			// ≤5.5: no batch-value API — per-entity struct copies. | 无批量赋值 API —— 逐实体结构体拷贝。
+			// ≤5.5: no batch-value API — per-entity struct copies.
 			MassAPIImpl::ApplyInitialFragmentValuesBatch(*Manager, SpawnedEntities, FragmentInstances);
 #endif
 		}
@@ -670,8 +658,8 @@ public:
 	template<typename... TArgs>
 	FORCEINLINE FMassEntityHandle BuildEntityDefer(FMassCommandBuffer& CommandBuffer, TArgs&&... Args) const
 	{
-		// Build a temporary FMassEntityTemplateData; delegate to template-based BuildEntityDefer | 构建临时 FMassEntityTemplateData，委托给基于模板的 BuildEntityDefer，
-		//   so ALL fragments+tags land in ONE atomic create command. | 所有片段+标签合并为一条原子创建命令。
+		// Build a temporary FMassEntityTemplateData; delegate to template-based BuildEntityDefer
+		//   so ALL fragments+tags land in ONE atomic create command.
 		FMassEntityTemplateData TemplateData;
 		auto ProcessArg = [&TemplateData](auto&& Arg)
 		{
@@ -701,7 +689,8 @@ public:
 	FORCEINLINE FMassEntityHandle BuildEntityDefer(FMassExecutionContext& Context, TArgs&&... Args) const
 	{
 		// This is a convenience wrapper that calls the base overload with the context's command buffer.
-		// The base overload now handles adding the FEntityFlagFragment.
+		// Note: FEntityFlagFragment is NOT attached on this path — it is only added on the
+		// GetTemplateData path when the template declares flags (Flags.Num() > 0).
 		return BuildEntityDefer(Context.Defer(), Forward<TArgs>(Args)...);
 	}
 
@@ -935,7 +924,7 @@ public:
 	}
 
 	#if MASSAPI_ENGINE_AT_LEAST(5, 5)
-	// UE 5.4: engine const-shared API unavailable — function compiled out. | 5.4 无引擎常量共享 API —— 函数编出。
+	// UE 5.4: engine const-shared API unavailable — function compiled out.
 	/**
 	 * Check if entity has a specific const shared fragment type using its UScriptStruct.
 	 * @param EntityHandle The entity to check.
@@ -1096,7 +1085,7 @@ public:
 	}
 
 	#if MASSAPI_ENGINE_AT_LEAST(5, 5)
-	// UE 5.4: engine const-shared API unavailable — function compiled out. | 5.4 无引擎常量共享 API —— 函数编出。
+	// UE 5.4: engine const-shared API unavailable — function compiled out.
 	/**
 	 * Get const shared fragment data by value (copy)
 	 * @param EntityHandle The entity to get const shared fragment from
@@ -1168,6 +1157,18 @@ public:
 		FMassEntityManager* Manager = GetEntityManager();
 		checkf(Manager, TEXT("EntityManager is not available for AddTag"));
 		const UScriptStruct* TagType = T::StaticStruct();
+		Manager->AddTagToEntity(EntityHandle, TagType);
+	}
+
+	/**
+	 * Add a tag to the entity — runtime-typed variant (resolve the tag type from an index→struct
+	 * table instead of a compile-time template parameter).
+	 * @param TagType Must be a valid FMassTag-derived UScriptStruct.
+	 */
+	FORCEINLINE void AddTag(FMassEntityHandle EntityHandle, const UScriptStruct* TagType) const
+	{
+		FMassEntityManager* Manager = GetEntityManager();
+		checkf(Manager, TEXT("EntityManager is not available for AddTag"));
 		Manager->AddTagToEntity(EntityHandle, TagType);
 	}
 
@@ -1303,14 +1304,13 @@ public:
 		return Manager->AddSharedFragmentToEntity(EntityHandle, SharedStruct);
 #else
 		// ≤5.5: entity-level shared-fragment addition does not exist in the engine.
-		// | ≤5.5 引擎无实体级共享片段添加。
 		UE_LOG(LogTemp, Warning, TEXT("AddSharedFragment(entity): not supported on UE 5.4/5.5 — shared fragments must be provided at build/template time"));
 		return false;
 #endif
 	}
 
 	#if MASSAPI_ENGINE_AT_LEAST(5, 5)
-	// UE 5.4: engine const-shared API unavailable — function compiled out. | 5.4 无引擎常量共享 API —— 函数编出。
+	// UE 5.4: engine const-shared API unavailable — function compiled out.
 	/**
 	 * Add a const shared fragment to an entity immediately
 	 * @param EntityHandle The entity to add the const shared fragment to
@@ -1330,7 +1330,7 @@ public:
 #if MASSAPI_ENGINE_AT_LEAST(5, 6)
 		return Manager->AddConstSharedFragmentToEntity(EntityHandle, ConstSharedStruct);
 #else
-		// ≤5.5: entity-level const-shared addition does not exist either. | ≤5.5 亦无实体级常量共享添加。
+		// ≤5.5: entity-level const-shared addition does not exist either.
 		return false;
 #endif
 	}
@@ -1339,7 +1339,6 @@ public:
 	/**
 	 * Remove a tag from the entity
 	 * @param EntityHandle The entity to remove tag from
-	 * @return true if tag was removed, false if entity didn't have the tag
 	 */
 	template<typename T>
 	FORCEINLINE void RemoveTag(FMassEntityHandle EntityHandle) const
@@ -1350,6 +1349,18 @@ public:
 		FMassEntityManager* Manager = GetEntityManager();
 		checkf(Manager, TEXT("EntityManager is not available for RemoveTag"));
 		const UScriptStruct* TagType = T::StaticStruct();
+		Manager->RemoveTagFromEntity(EntityHandle, TagType);
+	}
+
+	/**
+	 * Remove a tag from the entity — runtime-typed variant (resolve the tag type from an index→struct
+	 * table instead of a compile-time template parameter).
+	 * @param TagType Must be a valid FMassTag-derived UScriptStruct.
+	 */
+	FORCEINLINE void RemoveTag(FMassEntityHandle EntityHandle, const UScriptStruct* TagType) const
+	{
+		FMassEntityManager* Manager = GetEntityManager();
+		checkf(Manager, TEXT("EntityManager is not available for RemoveTag"));
 		Manager->RemoveTagFromEntity(EntityHandle, TagType);
 	}
 
@@ -1380,7 +1391,6 @@ public:
 	/**
 	 * Remove a fragment from the entity
 	 * @param EntityHandle The entity to remove fragment from
-	 * @return true if fragment was removed, false if entity didn't have the fragment
 	 */
 	template<typename T>
 	FORCEINLINE void RemoveFragment(FMassEntityHandle EntityHandle) const
@@ -1399,7 +1409,8 @@ public:
 	 * (Non-templated version for BP use)
 	 * @param EntityHandle The entity to remove fragment from
 	 * @param FragmentType The fragment type to remove.
-	 * @return True if fragment was removed, false if entity didn't have the fragment or was invalid.
+	 * @return True means the remove call was successfully issued; false only when FragmentType
+	 * is null or not an FMassFragment. Does not sense whether the entity actually held the fragment.
 	 */
 	FORCEINLINE bool RemoveFragment(FMassEntityHandle EntityHandle, UScriptStruct* FragmentType)
 	{
@@ -1467,7 +1478,7 @@ public:
 	}
 
 	#if MASSAPI_ENGINE_AT_LEAST(5, 5)
-	// UE 5.4: engine const-shared API unavailable — function compiled out. | 5.4 无引擎常量共享 API —— 函数编出。
+	// UE 5.4: engine const-shared API unavailable — function compiled out.
 	/**
 	 * Remove a const shared fragment from the entity
 	 * @param EntityHandle The entity to remove const shared fragment from
@@ -1529,9 +1540,9 @@ public:
 
 	//---------------- Template Data Operations -----------------
 
-	//=== Has — existence checks | 存在性检查 ============================================
+	//=== Has — existence checks
 
-	/** Check if template data contains a specific tag type | 检查模板数据是否包含特定标签类型 */
+	/** Check if template data contains a specific tag type */
 	template<typename T>
 	FORCEINLINE static bool HasTag(const FMassEntityTemplateData& Tmpl)
 	{
@@ -1544,7 +1555,7 @@ public:
 		return bFound;
 	}
 
-	/** Check if template data contains a specific fragment type | 检查模板数据是否包含特定片段类型 */
+	/** Check if template data contains a specific fragment type */
 	template<typename T>
 	FORCEINLINE static bool HasFragment(const FMassEntityTemplateData& Tmpl)
 	{
@@ -1552,7 +1563,7 @@ public:
 		return CONTAINS_T_FRAGMENT(Tmpl.GetCompositionDescriptor(), T);
 	}
 
-	/** Check if template data contains a specific chunk fragment type | 检查模板数据是否包含特定块片段类型 */
+	/** Check if template data contains a specific chunk fragment type */
 	template<typename T>
 	FORCEINLINE static bool HasChunkFragment(const FMassEntityTemplateData& Tmpl)
 	{
@@ -1560,7 +1571,7 @@ public:
 		return CONTAINS_T_CHUNK(Tmpl.GetCompositionDescriptor(), T);
 	}
 
-	/** Check if template data contains a specific shared fragment type | 检查模板数据是否包含特定共享片段类型 */
+	/** Check if template data contains a specific shared fragment type */
 	template<typename T>
 	FORCEINLINE static bool HasSharedFragment(const FMassEntityTemplateData& Tmpl)
 	{
@@ -1569,7 +1580,7 @@ public:
 	}
 
 #if MASSAPI_ENGINE_AT_LEAST(5, 5)
-	/** Check if template data contains a specific const shared fragment type | 检查模板数据是否包含特定常量共享片段类型 */
+	/** Check if template data contains a specific const shared fragment type */
 	template<typename T>
 	FORCEINLINE static bool HasConstSharedFragment(const FMassEntityTemplateData& Tmpl)
 	{
@@ -1578,9 +1589,9 @@ public:
 	}
 #endif // MASSAPI_ENGINE_AT_LEAST(5, 5)
 
-	//=== Get — value retrieval | 值获取 ==================================================
+	//=== Get — value retrieval
 
-	/** Get fragment value by copy from template data | 从模板数据获取片段值（拷贝） */
+	/** Get fragment value by copy from template data */
 	template<typename T>
 	FORCEINLINE static T GetFragment(const FMassEntityTemplateData& Tmpl)
 	{
@@ -1597,7 +1608,7 @@ public:
 		return T();
 	}
 
-	/** Get mutable pointer to fragment in template data, nullptr if not found | 获取模板数据中片段的可变指针，未找到则返回 nullptr */
+	/** Get mutable pointer to fragment in template data, nullptr if not found */
 	template<typename T>
 	FORCEINLINE static T* GetFragmentPtr(FMassEntityTemplateData& Tmpl)
 	{
@@ -1605,7 +1616,7 @@ public:
 		return Tmpl.GetMutableFragment<T>();
 	}
 
-	/** Get mutable reference to fragment in template data (asserts if missing) | 获取模板数据中片段的可变引用（缺失时断言） */
+	/** Get mutable reference to fragment in template data (asserts if missing) */
 	template<typename T>
 	FORCEINLINE static T& GetFragmentRef(FMassEntityTemplateData& Tmpl)
 	{
@@ -1615,7 +1626,7 @@ public:
 		return *Ptr;
 	}
 
-	/** Get shared fragment value by copy from template data | 从模板数据获取共享片段值（拷贝） */
+	/** Get shared fragment value by copy from template data */
 	template<typename T>
 	FORCEINLINE static T GetSharedFragment(const FMassEntityTemplateData& Tmpl)
 	{
@@ -1625,17 +1636,17 @@ public:
 		return *Ptr;
 	}
 
-	/** Get mutable pointer to shared fragment in template data, nullptr if not found | 获取模板数据中共享片段的可变指针，未找到则返回 nullptr */
+	/** Get mutable pointer to shared fragment in template data, nullptr if not found */
 	template<typename T>
 	FORCEINLINE static T* GetSharedFragmentPtr(FMassEntityTemplateData& Tmpl)
 	{
 		static_assert(UE::Mass::CSharedFragment<T>, "T must be a valid shared fragment type inheriting from FMassSharedFragment");
-		// engine stores shared fragments as FSharedStruct internally, GetPtr<T>() returns T* | 引擎内部将共享片段存储为 FSharedStruct，GetPtr<T>() 返回 T*
+		// engine stores shared fragments as FSharedStruct internally, GetPtr<T>() returns T*
 		return FindSharedFragmentInTemplate<T>(Tmpl);
 	}
 
 #if MASSAPI_ENGINE_AT_LEAST(5, 5)
-	/** Get const shared fragment value by copy from template data | 从模板数据获取常量共享片段值（拷贝） */
+	/** Get const shared fragment value by copy from template data */
 	template<typename T>
 	FORCEINLINE static T GetConstSharedFragment(const FMassEntityTemplateData& Tmpl)
 	{
@@ -1647,8 +1658,8 @@ public:
 #endif // MASSAPI_ENGINE_AT_LEAST(5, 5)
 
 	#if MASSAPI_ENGINE_AT_LEAST(5, 5)
-	// UE 5.4: engine const-shared API unavailable — function compiled out. | 5.4 无引擎常量共享 API —— 函数编出。
-	/** Get const pointer to const shared fragment in template data, nullptr if not found | 获取模板数据中常量共享片段的常量指针，未找到则返回 nullptr */
+	// UE 5.4: engine const-shared API unavailable — function compiled out.
+	/** Get const pointer to const shared fragment in template data, nullptr if not found */
 	template<typename T>
 	FORCEINLINE static const T* GetConstSharedFragmentPtr(const FMassEntityTemplateData& Tmpl)
 	{
@@ -1657,9 +1668,9 @@ public:
 	}
 	#endif // const-shared (5.5+)
 
-	//=== Set — add or overwrite | 添加或覆盖 =============================================
+	//=== Set — add or overwrite
 
-	/** Set fragment value in template data (overwrites if exists, adds if not) | 在模板数据中设置片段值（存在则覆盖，不存在则添加） */
+	/** Set fragment value in template data (overwrites if exists, adds if not) */
 	template<typename T>
 	FORCEINLINE static void SetFragment(FMassEntityTemplateData& Tmpl, const T& Value)
 	{
@@ -1675,12 +1686,12 @@ public:
 		}
 	}
 
-	/** Set shared fragment value in template data (removes old if exists, then adds new) | 在模板数据中设置共享片段值（移除旧的然后添加新的） */
+	/** Set shared fragment value in template data (removes old if exists, then adds new) */
 	template<typename T>
 	FORCEINLINE static void SetSharedFragment(FMassEntityTemplateData& Tmpl, const T& Value, FMassEntityManager& Mgr)
 	{
 		static_assert(UE::Mass::CSharedFragment<T>, "T must be a valid shared fragment type inheriting from FMassSharedFragment");
-		// copy-on-write: rebuild template, skip old T, add new value | 写时复制：重建模板，跳过旧 T，添加新值
+		// copy-on-write: rebuild template, skip old T, add new value
 		FMassEntityTemplateData NewData;
 		NewData.SetTemplateName(Tmpl.GetTemplateName());
 		MassAPIImpl::ExportTypes(Tmpl.GetTags(), [&NewData](const UScriptStruct* Type) { TEMPLATE_ADD_TAG(NewData, Type); return true; });
@@ -1691,13 +1702,13 @@ public:
 			if (S.GetScriptStruct() != T::StaticStruct()) NewData.AddSharedFragment(S);
 		}
 		for (const FConstSharedStruct& C : Tmpl.GetSharedFragmentValues().GetConstSharedFragments()) { NewData.AddConstSharedFragment(C); }
-		NewData.AddSharedFragment(MASSAPI_GET_OR_CREATE_SHARED(Mgr, Value));
+		NewData.AddSharedFragment(MASSAPI_GET_OR_CREATE_SHARED(&Mgr, Value));
 		Tmpl = MoveTemp(NewData);
 	}
 
 	#if MASSAPI_ENGINE_AT_LEAST(5, 5)
-	// UE 5.4: engine const-shared API unavailable — function compiled out. | 5.4 无引擎常量共享 API —— 函数编出。
-	/** Set const shared fragment value in template data (removes old if exists, then adds new) | 在模板数据中设置常量共享片段值（移除旧的然后添加新的） */
+	// UE 5.4: engine const-shared API unavailable — function compiled out.
+	/** Set const shared fragment value in template data (removes old if exists, then adds new) */
 	template<typename T>
 	FORCEINLINE static void SetConstSharedFragment(FMassEntityTemplateData& Tmpl, const T& Value, FMassEntityManager& Mgr)
 	{
@@ -1717,9 +1728,9 @@ public:
 	}
 	#endif // const-shared (5.5+)
 
-	//=== Add — append new (no-op if already exists) | 追加新的（已存在则无操作）=============
+	//=== Add — append new (no-op if already exists)
 
-	/** Add a tag to template data | 向模板数据添加标签 */
+	/** Add a tag to template data */
 	template<typename T>
 	FORCEINLINE static void AddTag(FMassEntityTemplateData& Tmpl)
 	{
@@ -1727,7 +1738,7 @@ public:
 		TEMPLATE_ADD_TAG(Tmpl, T::StaticStruct());
 	}
 
-	/** Add a fragment with default value to template data | 向模板数据添加具有默认值的片段 */
+	/** Add a fragment with default value to template data */
 	template<typename T>
 	FORCEINLINE static void AddFragment(FMassEntityTemplateData& Tmpl)
 	{
@@ -1735,7 +1746,7 @@ public:
 		TEMPLATE_ADD_FRAGMENT(Tmpl, T::StaticStruct());
 	}
 
-	/** Add a fragment with initial value to template data | 向模板数据添加具有初始值的片段 */
+	/** Add a fragment with initial value to template data */
 	template<typename T>
 	FORCEINLINE static void AddFragment(FMassEntityTemplateData& Tmpl, const T& Value)
 	{
@@ -1744,7 +1755,7 @@ public:
 		Tmpl.AddFragment(FConstStructView::Make(Value));
 	}
 
-	/** Add a shared fragment to template data | 向模板数据添加共享片段 */
+	/** Add a shared fragment to template data */
 	template<typename T>
 	FORCEINLINE static void AddSharedFragment(FMassEntityTemplateData& Tmpl, const T& Value, FMassEntityManager& Mgr)
 	{
@@ -1753,8 +1764,8 @@ public:
 	}
 
 	#if MASSAPI_ENGINE_AT_LEAST(5, 5)
-	// UE 5.4: engine const-shared API unavailable — function compiled out. | 5.4 无引擎常量共享 API —— 函数编出。
-	/** Add a const shared fragment to template data | 向模板数据添加常量共享片段 */
+	// UE 5.4: engine const-shared API unavailable — function compiled out.
+	/** Add a const shared fragment to template data */
 	template<typename T>
 	FORCEINLINE static void AddConstSharedFragment(FMassEntityTemplateData& Tmpl, const T& Value, FMassEntityManager& Mgr)
 	{
@@ -1763,9 +1774,9 @@ public:
 	}
 	#endif // const-shared (5.5+)
 
-	//=== Remove — copy-on-write exclude | 写时复制排除 ====================================
+	//=== Remove — copy-on-write exclude
 
-	/** Remove a tag from template data | 从模板数据移除标签 */
+	/** Remove a tag from template data */
 	template<typename T>
 	FORCEINLINE static void RemoveTag(FMassEntityTemplateData& Tmpl)
 	{
@@ -1783,7 +1794,7 @@ public:
 		Tmpl = MoveTemp(NewData);
 	}
 
-	/** Remove a fragment from template data | 从模板数据移除片段 */
+	/** Remove a fragment from template data */
 	template<typename T>
 	FORCEINLINE static void RemoveFragment(FMassEntityTemplateData& Tmpl)
 	{
@@ -1804,7 +1815,7 @@ public:
 		Tmpl = MoveTemp(NewData);
 	}
 
-	/** Remove a shared fragment from template data | 从模板数据移除共享片段 */
+	/** Remove a shared fragment from template data */
 	template<typename T>
 	FORCEINLINE static void RemoveSharedFragment(FMassEntityTemplateData& Tmpl)
 	{
@@ -1823,8 +1834,8 @@ public:
 	}
 
 	#if MASSAPI_ENGINE_AT_LEAST(5, 5)
-	// UE 5.4: engine const-shared API unavailable — function compiled out. | 5.4 无引擎常量共享 API —— 函数编出。
-	/** Remove a const shared fragment from template data | 从模板数据移除常量共享片段 */
+	// UE 5.4: engine const-shared API unavailable — function compiled out.
+	/** Remove a const shared fragment from template data */
 	template<typename T>
 	FORCEINLINE static void RemoveConstSharedFragment(FMassEntityTemplateData& Tmpl)
 	{
@@ -1843,9 +1854,9 @@ public:
 	}
 	#endif // const-shared (5.5+)
 
-	//=== Merge — variadic composition merge | 可变参数组合合并 =============================
+	//=== Merge — variadic composition merge
 
-	/** Merge additional tags/fragments/shared fragments into template data | 将额外的标签/片段/共享片段合并到模板数据中 */
+	/** Merge additional tags/fragments/shared fragments into template data */
 	template<typename... TArgs>
 	FORCEINLINE static void MergeTemplate(FMassEntityTemplateData& Tmpl, TArgs&&... Args)
 	{
@@ -1868,9 +1879,9 @@ public:
 		(ProcessArg(Forward<TArgs>(Args)), ...);
 	}
 
-	//=== Clone — deep copy | 深拷贝 ======================================================
+	//=== Clone — deep copy
 
-	/** Create a deep copy of template data | 创建模板数据的深拷贝 */
+	/** Create a deep copy of template data */
 	FORCEINLINE static FMassEntityTemplateData CloneTemplate(const FMassEntityTemplateData& Source)
 	{
 		FMassEntityTemplateData NewData;
@@ -1886,21 +1897,18 @@ public:
 	//--------------- Flag Operations ---------------
 
 	/**
-	 * 获取实体当前的低位 64 位标志位掩码 (flags 0-63)。
 	 * @param EntityHandle The entity to check.
 	 * @return The 64-bit flag mask. Returns 0 if the entity is invalid or has no flag fragment.
 	 */
 	int64 GetEntityFlags(FMassEntityHandle EntityHandle) const;
 
 	/**
-	 * 获取实体当前的高位 64 位标志位掩码 (flags 64-127)。
 	 * @param EntityHandle The entity to check.
 	 * @return The 64-bit high flag mask. Returns 0 if the entity is invalid or has no flag fragment.
 	 */
 	int64 GetEntityFlagsHigh(FMassEntityHandle EntityHandle) const;
 
 	/**
-	 * 检查实体是否拥有某个特定标志。
 	 * @param EntityHandle The entity to check.
 	 * @param FlagToTest The flag to check for.
 	 * @return True if the entity has the FEntityFlagFragment and the flag is set, false otherwise.
@@ -1908,8 +1916,6 @@ public:
 	bool HasEntityFlag(FMassEntityHandle EntityHandle, EEntityFlags FlagToTest) const;
 
 	/**
-	 * 向实体添加一个标志。
-	 * (如果实体没有 FEntityFlagFragment，设置将失败并记录警告)
 	 * @param EntityHandle The entity to modify.
 	 * @param FlagToSet The flag to add.
 	 * @return True if the flag was successfully set (or was already set), false on failure (e.g., invalid entity).
@@ -1917,15 +1923,13 @@ public:
 	bool SetEntityFlag(FMassEntityHandle EntityHandle, EEntityFlags FlagToSet) const;
 
 	/**
-	 * 从实体移除一个标志。
-	 * (如果 FEntityFlagFragment 不存在，此操作无效)
 	 * @param EntityHandle The entity to modify.
 	 * @param FlagToClear The flag to remove.
 	 * @return True if the flag was successfully cleared (or was already clear), false on failure.
 	 */
 	bool ClearEntityFlag(FMassEntityHandle EntityHandle, EEntityFlags FlagToClear) const;
 
-	// Deferred set flag — CmdBuf overload | 延迟设置标志 — CmdBuf 重载
+	// Deferred set flag — CmdBuf overload
 	FORCEINLINE void SetEntityFlagDefer(FMassCommandBuffer& CommandBuffer, FMassEntityHandle EntityHandle, EEntityFlags FlagToSet) const
 	{
 		if (FlagToSet >= EEntityFlags::EEntityFlags_MAX) return;
@@ -1941,13 +1945,13 @@ public:
 			});
 	}
 
-	// Deferred set flag — Context overload | 延迟设置标志 — Context 重载
+	// Deferred set flag — Context overload
 	FORCEINLINE void SetEntityFlagDefer(FMassExecutionContext& Context, FMassEntityHandle EntityHandle, EEntityFlags FlagToSet) const
 	{
 		SetEntityFlagDefer(Context.Defer(), EntityHandle, FlagToSet);
 	}
 
-	// Deferred clear flag — CmdBuf overload | 延迟清除标志 — CmdBuf 重载
+	// Deferred clear flag — CmdBuf overload
 	FORCEINLINE void ClearEntityFlagDefer(FMassCommandBuffer& CommandBuffer, FMassEntityHandle EntityHandle, EEntityFlags FlagToClear) const
 	{
 		if (FlagToClear >= EEntityFlags::EEntityFlags_MAX) return;
@@ -1963,15 +1967,15 @@ public:
 			});
 	}
 
-	// Deferred clear flag — Context overload | 延迟清除标志 — Context 重载
+	// Deferred clear flag — Context overload
 	FORCEINLINE void ClearEntityFlagDefer(FMassExecutionContext& Context, FMassEntityHandle EntityHandle, EEntityFlags FlagToClear) const
 	{
 		ClearEntityFlagDefer(Context.Defer(), EntityHandle, FlagToClear);
 	}
 
-	//--------------- Flag Operations (FName) | 旗标操作（基于FName）---------------
+	//--------------- Flag Operations (FName)
 
-	// EEntityFlags shorthand — delegate to internal impl | EEntityFlags简写
+	// EEntityFlags shorthand — delegate to internal impl
 	FORCEINLINE bool HasFlag(FMassEntityHandle EntityHandle, EEntityFlags Flag) const { return HasEntityFlag(EntityHandle, Flag); }
 	FORCEINLINE bool SetFlag(FMassEntityHandle EntityHandle, EEntityFlags Flag) const { return SetEntityFlag(EntityHandle, Flag); }
 	FORCEINLINE bool ClearFlag(FMassEntityHandle EntityHandle, EEntityFlags Flag) const { return ClearEntityFlag(EntityHandle, Flag); }
@@ -2027,24 +2031,24 @@ public:
 	}
 
 
-	//--------------- Entity ForEach Iteration (cursor-based, Apparatus-style) | 实体遍历迭代（游标模式）---------------
+	//--------------- Entity ForEach Iteration (cursor-based, Apparatus-style)
 
-	/** Active ForEach cursors keyed by opaque IterId — supports nesting | 活跃游标映射表，支持嵌套遍历 */
+	/** Active ForEach cursors keyed by opaque IterId — supports nesting */
 	TMap<int32, FEntityForEachState> EntityForEachStates;
 
-	/** Monotonically increasing cursor ID | 单调递增游标ID */
+	/** Monotonically increasing cursor ID */
 	int32 NextForEachId = 0;
 
 public:
-	//------------------- Shared Command Buffer | 共享命令缓冲区 ---------------
+	//------------------- Shared Command Buffer
 
-	/** Get the API-owned persistent command buffer | 获取API拥有的持久命令缓冲区 */
+	/** Get the API-owned persistent command buffer */
 	TSharedPtr<FMassCommandBuffer> GetSharedCommandBuffer() const { return SharedCommandBuffer; }
 
-	/** Flush the API-owned command buffer to the entity manager | 将API拥有的命令缓冲区刷新到实体管理器 */
+	/** Flush the API-owned command buffer to the entity manager */
 	void FlushCommandBuffer();
 
-	/** Flush the shared command buffer to the entity manager (deprecated alias for FlushCommandBuffer) | 将共享命令缓冲区刷新到实体管理器（FlushCommandBuffer的废弃别名） */
+	/** Flush the shared command buffer to the entity manager (deprecated alias for FlushCommandBuffer) */
 	void FlushTickCommands();
 
 private:

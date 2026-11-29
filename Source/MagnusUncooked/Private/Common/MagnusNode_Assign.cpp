@@ -15,6 +15,8 @@
 #include "EdGraphUtilities.h"
 #include "BlueprintCompiledStatement.h"
 
+#define LOCTEXT_NAMESPACE "MagnusNode_Assign"
+
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 //================ Node.Configuration																			========
@@ -23,22 +25,22 @@
 
 FText UMagnusNode_Assign::GetNodeTitle(ENodeTitleType::Type TitleType) const
 {
-	return FText::FromString("Assign");
+	return LOCTEXT("NodeTitle", "Assign");
 }
 
 FText UMagnusNode_Assign::GetCompactNodeTitle() const
 {
-	return FText::FromString("ASSIGN");
+	return LOCTEXT("CompactNodeTitle", "ASSIGN");
 }
 
 FText UMagnusNode_Assign::GetTooltipText() const
 {
-	return FText::FromString("Set by ref var");
+	return LOCTEXT("Tooltip", "Set by ref var");
 }
 
 FText UMagnusNode_Assign::GetMenuCategory() const
 {
-	return FText::FromString("Utilities|Magnus");
+	return LOCTEXT("MenuCategory", "Utilities|Magnus");
 }
 
 FSlateIcon UMagnusNode_Assign::GetIconAndTint(FLinearColor& OutColor) const
@@ -150,14 +152,14 @@ void UMagnusNode_Assign::PostPasteNode()
 {
 	Super::PostPasteNode();
 
-	// Get the pins | 获取引脚
+	// Get the pins
 	UEdGraphPin* TargetPin = GetTargetPin();
 	UEdGraphPin* ValuePin = GetValuePin();
 
-	// Only reset to Wildcard when neither pin is connected | 只有当两个引脚都没有连接时才重置为Wildcard
+	// Only reset to Wildcard when neither pin is connected
 	if (TargetPin->LinkedTo.Num() == 0 && ValuePin->LinkedTo.Num() == 0)
 	{
-		// Reset the Target pin to Wildcard | 重置 Target 引脚为 Wildcard
+		// Reset the Target pin to Wildcard
 		TargetPin->PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
 		TargetPin->PinType.PinSubCategory = NAME_None;
 		TargetPin->PinType.PinSubCategoryObject = nullptr;
@@ -167,7 +169,7 @@ void UMagnusNode_Assign::PostPasteNode()
 			K2Schema->RecombinePin(TargetPin->SubPins[0]);
 		}
 
-		// Reset the Value pin to Wildcard | 重置 Value 引脚为 Wildcard
+		// Reset the Value pin to Wildcard
 		ValuePin->PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
 		ValuePin->PinType.PinSubCategory = NAME_None;
 		ValuePin->PinType.PinSubCategoryObject = nullptr;
@@ -193,7 +195,7 @@ void UMagnusNode_Assign::CoerceTypeFromPin(const UEdGraphPin* Pin)
 		return;
 	}
 
-	// When both Target and Value are connected, use Target's type | 当 Target 和 Value 都连接时，使用 Target 的类型
+	// When both Target and Value are connected, use Target's type
 	if (TargetPin->LinkedTo.Num() > 0 && ValuePin->LinkedTo.Num() > 0)
 	{
 		if (Pin == TargetPin)
@@ -209,7 +211,7 @@ void UMagnusNode_Assign::CoerceTypeFromPin(const UEdGraphPin* Pin)
 		return;
 	}
 
-	// When only one pin is connected, both pins use that pin's type | 当只有一个引脚连接时，两个引脚都使用该引脚的类型
+	// When only one pin is connected, both pins use that pin's type
 	if (Pin == TargetPin)
 	{
 		check(Pin->PinType.bIsReference && !Pin->PinType.IsContainer());
@@ -241,7 +243,8 @@ void UMagnusNode_Assign::GetMenuActions(FBlueprintActionDatabaseRegistrar& Actio
 
 bool UMagnusNode_Assign::IsActionFilteredOut(class FBlueprintActionFilter const& Filter)
 {
-	// Default to filtering this node out unless dragging off of a reference output pin
+	// bIsFilteredOut is always false in the current implementation: the node is shown unconditionally
+	// (the engine-style default filtering was not kept here; the initial value would have to be true to reproduce it)
 	bool bIsFilteredOut = false;
 	FBlueprintActionContext const& FilterContext = Filter.Context;
 
@@ -388,5 +391,7 @@ FNodeHandlingFunctor* UMagnusNode_Assign::CreateNodeHandler(FKismetCompilerConte
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
+
+#undef LOCTEXT_NAMESPACE
 
 #endif

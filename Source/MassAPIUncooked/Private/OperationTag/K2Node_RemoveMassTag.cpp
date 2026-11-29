@@ -23,20 +23,22 @@
 #include "Kismet/KismetArrayLibrary.h"
 #include "Kismet/KismetMathLibrary.h"
 
+#define LOCTEXT_NAMESPACE "K2Node_RemoveMassTag"
+
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 namespace UK2Node_RemoveMassTagHelper
 {
-	static const TMap<EMassFragmentSourceDataType, FString> DataSourceTypeTitles =
+	static const TMap<EMassFragmentSourceDataType, FText> DataSourceTypeTitles =
 	{
-		{ EMassFragmentSourceDataType::None,					TEXT("RemoveMassTag") },
-		{ EMassFragmentSourceDataType::EntityHandle,			TEXT("RemoveMassTag-Entity") },
-		{ EMassFragmentSourceDataType::EntityTemplateData,		TEXT("RemoveMassTag-Template") },
-		{ EMassFragmentSourceDataType::EntityHandleArray,		TEXT("RemoveMassTag-Entities") },
-		{ EMassFragmentSourceDataType::EntityTemplateDataArray,	TEXT("RemoveMassTag-Templates") }
+		{ EMassFragmentSourceDataType::None,					LOCTEXT("NodeTitle_None", "RemoveMassTag") },
+		{ EMassFragmentSourceDataType::EntityHandle,			LOCTEXT("NodeTitle_Entity", "RemoveMassTag-Entity") },
+		{ EMassFragmentSourceDataType::EntityTemplateData,		LOCTEXT("NodeTitle_Template", "RemoveMassTag-Template") },
+		{ EMassFragmentSourceDataType::EntityHandleArray,		LOCTEXT("NodeTitle_Entities", "RemoveMassTag-Entities") },
+		{ EMassFragmentSourceDataType::EntityTemplateDataArray,	LOCTEXT("NodeTitle_Templates", "RemoveMassTag-Templates") }
 	};
 
-	// 3. Clear - Icon Colors
+	// 6. Remove - Icon Colors
 	static const TMap<EMassFragmentSourceDataType, FLinearColor> DataSourceIconColors =
 	{
 		{ EMassFragmentSourceDataType::None,                    FLinearColor(1.0f, 0.147f, 0.1f, 1.0f) },
@@ -46,7 +48,7 @@ namespace UK2Node_RemoveMassTagHelper
 		{ EMassFragmentSourceDataType::EntityTemplateDataArray, FLinearColor(1.0f, 0.147f, 0.1f, 1.0f) },
 	};
 
-	// 3. Clear - Title Colors
+	// 6. Remove - Title Colors
 	static const TMap<EMassFragmentSourceDataType, FLinearColor> DataSourceTitleColors =
 	{
 		{ EMassFragmentSourceDataType::None,                    FLinearColor(0.0f, 0.0f, 0.0f, 1.0f) },
@@ -70,7 +72,7 @@ static void SetDelegatePinType(UEdGraphPin* Pin)
 	// as it contains the definition for FOnMassDeferredFinished.
 	UFunction* Function = UMassAPIFuncLib::StaticClass()->FindFunctionByName(GET_FUNCTION_NAME_CHECKED(UMassAPIFuncLib, SetFragment_Entity_Unified));
 
-	if (Function)
+	if (::IsValid(Function))
 	{
 		// Find the specific property "OnFinished"
 		if (FDelegateProperty* DelegateProp = CastField<FDelegateProperty>(Function->FindPropertyByName(TEXT("OnFinished"))))
@@ -90,25 +92,25 @@ static void SetDelegatePinType(UEdGraphPin* Pin)
 
 FText UK2Node_RemoveMassTag::GetNodeTitle(ENodeTitleType::Type TitleType) const
 {
-	return FText::FromString(UK2Node_RemoveMassTagHelper::DataSourceTypeTitles.FindRef(CachedDataSourceType));
+	return UK2Node_RemoveMassTagHelper::DataSourceTypeTitles.FindRef(CachedDataSourceType);
 }
 
 FText UK2Node_RemoveMassTag::GetMenuCategory() const
 {
-	return FText::FromString(TEXT("MassAPI|Tag"));
+	return LOCTEXT("MenuCategory_Tag", "MassAPI|Tag");
 }
 
 FText UK2Node_RemoveMassTag::GetTooltipText() const
 {
-	FString Tooltip = TEXT("Remove a tag from an entity or entity template.");
+	FText Tooltip = LOCTEXT("Tooltip_Base", "Remove a tag from an entity or entity template.");
 
 	if (CachedDataSourceType == EMassFragmentSourceDataType::EntityHandleArray ||
 		CachedDataSourceType == EMassFragmentSourceDataType::EntityTemplateDataArray)
 	{
-		Tooltip += TEXT(" (Array mode: processes each element in a loop. For deferred mode, OnFinished fires once per element.)");
+		Tooltip = FText::Format(LOCTEXT("Tooltip_ArrayFormat", "{0} (Array mode: processes each element in a loop. For deferred mode, OnFinished fires once per element.)"), Tooltip);
 	}
 
-	return FText::FromString(Tooltip);
+	return Tooltip;
 }
 
 FSlateIcon UK2Node_RemoveMassTag::GetIconAndTint(FLinearColor& OutColor) const
@@ -138,7 +140,7 @@ void UK2Node_RemoveMassTag::AllocateDefaultPins()
 	UEdGraphPin* DeferredPin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Boolean, DeferredPinName());
 	DeferredPin->DefaultValue = TEXT("false");
 
-	// Optional WorldContext pass-through pin | 可选 WorldContext 透传引脚
+	// Optional WorldContext pass-through pin
 	if (bShowWorldContext)
 	{
 		MassAPIWorldContext::CreateOn(this);
@@ -206,7 +208,7 @@ void UK2Node_RemoveMassTag::ReallocatePinsDuringReconstruction(TArray<UEdGraphPi
 	UpdateDataSourceType();
 
 	UScriptStruct* OldTagStruct = GetTagStructFromOldPins(OldPins);
-	if (OldTagStruct)
+	if (::IsValid(OldTagStruct))
 	{
 		if (UEdGraphPin* TagTypePin = FindPin(TagTypePinName()))
 		{
@@ -266,7 +268,7 @@ bool UK2Node_RemoveMassTag::IsConnectionDisallowed(const UEdGraphPin* MyPin, con
 	{
 		if (OtherPin->PinType.PinCategory == UEdGraphSchema_K2::PC_Wildcard)
 		{
-			OutReason = TEXT("DataSource cannot connect to Wildcard. It must be either FEntityHandle or FEntityTemplateData.");
+			OutReason = LOCTEXT("DataSourceWildcardDisallowed", "DataSource cannot connect to Wildcard. It must be either FEntityHandle or FEntityTemplateData.").ToString();
 			return true;
 		}
 
@@ -274,13 +276,13 @@ bool UK2Node_RemoveMassTag::IsConnectionDisallowed(const UEdGraphPin* MyPin, con
 		{
 			if (PinStruct != FEntityHandle::StaticStruct() && PinStruct != FEntityTemplateData::StaticStruct())
 			{
-				OutReason = TEXT("DataSource must be either FEntityHandle or FEntityTemplateData.");
+				OutReason = LOCTEXT("DataSourceMustBeHandleOrTemplate", "DataSource must be either FEntityHandle or FEntityTemplateData.").ToString();
 				return true;
 			}
 		}
 		else
 		{
-			OutReason = TEXT("DataSource must be either FEntityHandle or FEntityTemplateData.");
+			OutReason = LOCTEXT("DataSourceMustBeHandleOrTemplate", "DataSource must be either FEntityHandle or FEntityTemplateData.").ToString();
 			return true;
 		}
 	}
@@ -291,7 +293,7 @@ bool UK2Node_RemoveMassTag::IsConnectionDisallowed(const UEdGraphPin* MyPin, con
 		{
 			if (!IsValidTagStruct(PinStruct))
 			{
-				OutReason = TEXT("The provided struct must be a valid Mass Tag type.");
+				OutReason = LOCTEXT("TagTypeMustBeValidTag", "The provided struct must be a valid Mass Tag type.").ToString();
 				return true;
 			}
 		}
@@ -405,7 +407,7 @@ void UK2Node_RemoveMassTag::OnTagTypeChanged()
 
 bool UK2Node_RemoveMassTag::IsValidTagStruct(const UScriptStruct* Struct) const
 {
-	if (!Struct)
+	if (!::IsValid(Struct))
 	{
 		return false;
 	}
@@ -446,7 +448,7 @@ void UK2Node_RemoveMassTag::PostEditChangeProperty(FPropertyChangedEvent& Proper
 {
 	if (PropertyChangedEvent.Property && PropertyChangedEvent.Property->GetFName() == GET_MEMBER_NAME_CHECKED(UK2Node_RemoveMassTag, bShowWorldContext))
 	{
-		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin | 外科手术式增删引脚 —— 复刻插件内已验证的 bDeferred 模式
+		// Surgical pin add/remove — mirrors the bDeferred pattern proven in this plugin
 		MassAPIWorldContext::SyncPinOn(this, bShowWorldContext);
 		if (UEdGraph* Graph = GetGraph())
 		{
@@ -477,14 +479,14 @@ virtual void Compile() override
 
 	if (OwnerNode->CachedDataSourceType == EMassFragmentSourceDataType::None)
 	{
-		CompilerContext.MessageLog.Error(TEXT("DataSource must be connected to either FEntityHandle or FEntityTemplateData. @@"), OwnerNode);
+		CompilerContext.MessageLog.Error(*LOCTEXT("Compile_DataSourceNotConnected", "DataSource must be connected to either FEntityHandle or FEntityTemplateData. @@").ToString(), OwnerNode);
 		return;
 	}
 
 	UScriptStruct* TagStruct = OwnerNode->GetTagStruct();
-	if (!TagStruct)
+	if (!::IsValid(TagStruct))
 	{
-		CompilerContext.MessageLog.Error(TEXT("TagType must be specified. Please select a valid Mass Tag type. @@"), OwnerNode);
+		CompilerContext.MessageLog.Error(*LOCTEXT("Compile_TagTypeNotSpecified", "TagType must be specified. Please select a valid Mass Tag type. @@").ToString(), OwnerNode);
 		return;
 	}
 
@@ -497,7 +499,7 @@ virtual void Compile() override
 		UEdGraphPin* DataSourcePin = ProxyPin(UK2Node_RemoveMassTag::DataSourcePinName());
 		if (!DataSourcePin || DataSourcePin->LinkedTo.Num() == 0)
 		{
-			CompilerContext.MessageLog.Error(TEXT("DataSource array must be connected. @@"), OwnerNode);
+			CompilerContext.MessageLog.Error(*LOCTEXT("Compile_ArrayNotConnected", "DataSource array must be connected. @@").ToString(), OwnerNode);
 			return;
 		}
 
@@ -648,5 +650,7 @@ virtual void Compile() override
 }
 
 HNCH_EndExpandNode(UK2Node_RemoveMassTag)
+
+#undef LOCTEXT_NAMESPACE
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————

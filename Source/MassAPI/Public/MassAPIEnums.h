@@ -11,23 +11,23 @@
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
-// DataSource type enum | DataSource类型枚举
+// DataSource type enum
 enum class EMassFragmentSourceDataType : uint8
 {
-	None,						// Not connected or invalid | 未连接或无效
-	EntityHandle,				// FEntityHandle - for modifying entities | FEntityHandle - 用于修改实体
-	EntityTemplateData,			// FEntityTemplateData - for modifying templates | FEntityTemplateData - 用于修改模板
-	EntityHandleArray,			// TArray<FEntityHandle> - for modifying multiple entities | TArray<FEntityHandle> - 用于修改多个实体
-	EntityTemplateDataArray		// TArray<FEntityTemplateData> - for modifying multiple templates | TArray<FEntityTemplateData> - 用于修改多个模板
+	None,						// Not connected or invalid
+	EntityHandle,				// FEntityHandle - for modifying entities
+	EntityTemplateData,			// FEntityTemplateData - for modifying templates
+	EntityHandleArray,			// TArray<FEntityHandle> - for modifying multiple entities
+	EntityTemplateDataArray		// TArray<FEntityTemplateData> - for modifying multiple templates
 };
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————//——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 /**
- * Defines the dynamic flags an entity can own (128 max). | 定义实体可拥有的动态标志 (最多 128 个)。
- * A standard uint8 UENUM used to fill arrays in Blueprints. | 这是一个标准的 uint8 UENUM，用于在蓝图中填充数组。
- * C++ logic maps indexes (0-63) into Flags (low int64), | C++ 逻辑会将其索引 (0-63) 转换为 Flags (低位 int64)，
- * and indexes (64-127) into FlagsHigh (high int64). | 索引 (64-127) 转换为 FlagsHigh (高位 int64)。
+ * Defines the dynamic flags an entity can own (128 max).
+ * A standard uint8 UENUM used to fill arrays in Blueprints.
+ * C++ logic maps indexes (0-63) into Flags (low int64),
+ * and indexes (64-127) into FlagsHigh (high int64).
  */
 UENUM(BlueprintType)
 enum class EEntityFlags : uint8
@@ -161,7 +161,9 @@ enum class EEntityFlags : uint8
 	Flag125,
 	Flag126,
 	Flag127,
-	/** Must be the last entry, used for counting | 必须是最后一个，用于计数 */
+	/**
+	 * Must be the last entry, used for counting
+	 */
 	EEntityFlags_MAX UMETA(Hidden)
 };
 

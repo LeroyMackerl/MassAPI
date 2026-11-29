@@ -18,20 +18,18 @@
 #include "HAL/PlatformMisc.h"
 #include "Templates/UniquePtr.h"
 #include "MassAPIFlagSettings.h"
+#include "UObject/WeakObjectPtrTemplates.h"
 
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
-// Legacy engine shims (UE 5.4/5.5) | 旧引擎垫片
+// Legacy engine shims (UE 5.4/5.5)
 // Types/concepts later engines provide natively. Inert by construction: nothing
 // can derive FMassConstSharedFragment on 5.4 (the engine type does not exist),
 // so CConstSharedFragment is always false there and every guarded path is dead.
 // The fragment base classes are independent roots in ALL supported versions —
 // the TIsDerivedFrom dispatch mirrors engine semantics exactly.
-// | 后续引擎原生提供的类型/概念。构造上惰性：5.4 无引擎级 FMassConstSharedFragment，
-//   不可能有类型派生自占位 —— CConstSharedFragment 恒为假，守卫路径全部死代码。
-//   所有支持版本中片段基类均为独立根 —— TIsDerivedFrom 分发与引擎语义完全一致。
 //——————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 #if !MASSAPI_ENGINE_AT_LEAST(5, 5)
-// UE 5.4 — no const-shared vocabulary in the engine. | 5.4 引擎无常量共享词汇表。
+// UE 5.4 — no const-shared vocabulary in the engine.
 struct FMassConstSharedFragment : public FMassFragment {};
 struct FMassConstSharedFragmentBitSet { void Add(const UScriptStruct&) {} };
 #endif
@@ -41,8 +39,6 @@ struct FMassConstSharedFragmentBitSet { void Add(const UScriptStruct&) {} };
 // non-const Debug accessor (5.5); intersect through the public array-form
 // ExportTypes + Contains/Remove APIs instead of the raw bit AND. Set widths are
 // tiny (composition descriptors), so the walk is negligible.
-// | 5.4/5.5 —— 位数组不可公开访问；经公共数组形 ExportTypes + Contains/Remove 求交集。
-//   组合描述符宽度极小，遍历可忽略。
 namespace MassAPIImpl
 {
 	template<typename TBitSet>
@@ -64,8 +60,6 @@ namespace MassAPIImpl
 // Visitor-form ExportTypes, version-portable: 5.4's TStructTypeBitSet only has
 // the array-out overload; the TFunctionRef overload exists from 5.5. Centralizing
 // here lets call sites keep the visitor form on every version.
-// | 访问器形 ExportTypes 的跨版本实现：5.4 仅数组出参重载；TFunctionRef 重载 5.5 起
-//   才有。集中于此，调用点在所有版本保持访问器形式。
 namespace MassAPIImpl
 {
 template<typename TBitSet, typename TVisitor>
@@ -86,8 +80,7 @@ inline void ExportTypes(const TBitSet& Set, TVisitor&& Visit)
 
 #if !MASSAPI_ENGINE_AT_LEAST(5, 6)
 // UE 5.4/5.5 — UE::Mass type-trait concepts + TAlwaysFalse (native from 5.6's
-// MassEntityConcepts.h / MassEntityTypes.h). | 5.4/5.5 缺少概念与 TAlwaysFalse
-// （5.6 起由 MassEntityConcepts.h / MassEntityTypes.h 原生提供）。
+// MassEntityConcepts.h / MassEntityTypes.h).
 namespace UE::Mass
 {
 	template<typename T>
@@ -111,29 +104,26 @@ namespace UE::Mass
 #endif
 
 /**
- * Lock-free parallel gatherer with per-worker-slot buffering | 无锁并行收集器，使用per-worker-slot缓冲
+ * Lock-free parallel gatherer with per-worker-slot buffering
  *
  * Each thread gets a private buffer via thread_local
  * caching — zero locks, zero atomics after the first access per thread per tick.
  * After the parallel loop, Merge() concatenates all worker buffers into Items.
- * | 受UE的FMassCommandBuffer在ParallelForEachEntityChunk中的per-worker FTaskContext
- * | 模式启发。每个线程通过thread_local缓存获得私有缓冲区 — 每线程每tick仅在首次访问
- * | 时执行一次原子操作，之后零锁零原子。并行循环结束后，Merge()将所有worker缓冲
- * | 区合并到Items中。
  *
  * Machines with more concurrent threads than MaxSlots (dual-socket workstations) transparently
  * grow into a hardware-sized overflow table — no crash, hot path unchanged. Unused slot capacity
  * costs nothing: allocation is per-arriving-thread and Merge/Reset loop to the used count only.
- * | 并发线程数超过 MaxSlots 的机器（双路工作站等）会透明地按硬件规模扩出一张溢出表 —
- * | 不崩溃、热路径不变。未用的槽容量零成本：分配按实际到达线程数，Merge/Reset 只循环到已用数。
  *
- * Usage | 使用:
+ * Usage
+ *
  *   // Inside parallel-for: FParallelGatherer<T> Gatherer;
- *   Gatherer.GetThreadBuffer().Add(Item);  // lock-free | 无锁
+ * Gatherer.GetThreadBuffer().Add(Item);  // lock-free
+ *
  *   // After parallel-for:
- *   Gatherer.Merge();                      // collect all slots into Items | 收集所有slot到Items
+ * Gatherer.Merge();                      // collect all slots into Items
+ *
  *   for (auto& Item : Gatherer.Items) { ... }
- *   Gatherer.Reset();                      // clear for next frame | 清空为下一帧准备
+ * Gatherer.Reset();                      // clear for next frame
  */
 template<typename T>
 struct FParallelGatherer
@@ -141,31 +131,27 @@ struct FParallelGatherer
 	static constexpr int32 MaxSlots = 64;
 
 	// Hot-path table: fixed inline array, never relocates. Only the first NumUsedSlots entries
-	// are ever touched, so unused capacity has zero runtime cost. | 热路径表：固定内联数组，
-	// 永不搬移。只有前 NumUsedSlots 个槽会被触碰，未用容量运行时零成本。
+	// are ever touched, so unused capacity has zero runtime cost.
 	TArray<T> Slots[MaxSlots];
 
 	// Overflow table for machines with more concurrent threads than MaxSlots. Built lazily ONCE
 	// on first overflow, sized to this machine's core count + margin. Pointer array: outer growth
 	// never relocates the pointed-to TArrays, so TArray& references already handed to workers
-	// stay valid. | 溢出表：并发线程超过 MaxSlots 的机器使用。首次溢出时惰性构建一次，
-	// 按本机核数+余量定容。指针数组：外层增长不搬移被指向的 TArray，已发给 worker 的
-	// TArray& 引用保持有效。
+	// stay valid.
 	TArray<TUniquePtr<TArray<T>>> OverflowSlots;
-	FCriticalSection OverflowCS;               // guards OverflowSlots growth only | 仅保护溢出表构建
-	std::atomic<bool> OverflowReady{ false };  // set after first build; acquire/release with OverflowCap | 建成后置位；与 OverflowCap 构成 acquire/release
-	int32 OverflowCap = 0;                     // written under CS, valid after acquire-read of OverflowReady | 锁下写入，acquire 读 OverflowReady 后有效
+	FCriticalSection OverflowCS;               // guards OverflowSlots growth only
+	std::atomic<bool> OverflowReady{ false };  // set after first build; acquire/release with OverflowCap
+	int32 OverflowCap = 0;                     // written under CS, valid after acquire-read of OverflowReady
 
-	int32 NumUsedSlots = 0;  // incremented by FPlatformAtomics as threads claim slots | 线程认领槽位时原子递增
-	int32 Generation = 0;    // incremented on Reset, invalidates TLS caches | Reset时递增，使TLS缓存失效
+	int32 NumUsedSlots = 0;  // incremented by FPlatformAtomics as threads claim slots
+	int32 Generation = 0;    // incremented on Reset, invalidates TLS caches
 
 	// Unique per-instance TLS key — unlike the raw `this` pointer it cannot be reused by a new
 	// instance at the same address (the Generation=0 collision hazard documented at
-	// NetworkHashEntries). | 全局唯一实例 TLS 键 — 不同于裸 this 指针，不会被落在同地址的
-	// 新实例复用（即 NetworkHashEntries 处注释记录的 Generation=0 碰撞隐患）。
+	// NetworkHashEntries).
 	uint64 InstanceId = NextInstanceId();
 
-	TArray<T> Items;  // merged output — populated by Merge() | 合并输出 — 由Merge()填充
+	TArray<T> Items;  // merged output — populated by Merge()
 
 	static uint64 NextInstanceId()
 	{
@@ -173,7 +159,7 @@ struct FParallelGatherer
 		return Counter.fetch_add(1, std::memory_order_relaxed) + 1;
 	}
 
-	/** Returns this thread's private buffer — lock-free after first call per thread per tick | 返回此线程的私有缓冲区 — 每线程每tick首次调用后无锁 */
+	/** Returns this thread's private buffer — lock-free after first call per thread per tick */
 	TArray<T>& GetThreadBuffer()
 	{
 		thread_local TArray<T>* CachedSlot = nullptr;
@@ -190,7 +176,7 @@ struct FParallelGatherer
 		return *CachedSlot;
 	}
 
-	/** Slot claim past the fixed table — lock-free once the overflow table exists. | 认领超出固定表的槽位 — 溢出表建成后此路径无锁。 */
+	/** Slot claim past the fixed table — lock-free once the overflow table exists. */
 	TArray<T>* AcquireOverflowSlot(const int32 Slot)
 	{
 		const int32 Index = Slot - MaxSlots;
@@ -200,7 +186,6 @@ struct FParallelGatherer
 		}
 
 		// Rare path: first overflow (or table too small) — build once, sized to real hardware.
-		// | 罕见路径：首次溢出（或表太小）— 按真实硬件一次性构建。
 		FScopeLock Lock(&OverflowCS);
 		if (OverflowReady.load(std::memory_order_relaxed) && Index < OverflowCap)
 		{
@@ -209,7 +194,7 @@ struct FParallelGatherer
 
 		ensureMsgf(false, TEXT("FParallelGatherer: %d concurrent threads exceeded the %d-slot table — building a hardware-sized overflow table (one-time)"), Slot + 1, MaxSlots);
 		const int32 HardwareCap = FPlatformMisc::NumberOfCoresIncludingHyperthreads() + 8 - MaxSlots;
-		const int32 NewCap = FMath::Max3(OverflowCap, HardwareCap, Index + 1) + 16; // slack to avoid re-growth | 余量避免再次扩容
+		const int32 NewCap = FMath::Max3(OverflowCap, HardwareCap, Index + 1) + 16; // slack to avoid re-growth
 		const int32 OldNum = OverflowSlots.Num();
 		OverflowSlots.SetNum(NewCap);
 		for (int32 i = OldNum; i < NewCap; ++i) { OverflowSlots[i] = MakeUnique<TArray<T>>(); }
@@ -220,9 +205,8 @@ struct FParallelGatherer
 
 	/** Concatenate all worker buffers into Items, in slot-allocation order. Determinism note:
 	 *  lockstep consumers post-sort by (Category, UniqueID) after Merge, so slot capacity and
-	 *  thread-to-slot assignment never affect results. | 将所有worker缓冲区按槽位分配顺序合并
-	 *  到Items。确定性说明：锁步消费端在 Merge 后按 (Category, UniqueID) 排序，槽容量与
-	 *  线程-槽位分配不影响结果。 */
+	 * thread-to-slot assignment never affect results.
+	 **/
 	void Merge()
 	{
 		Items.Reset();
@@ -247,7 +231,7 @@ struct FParallelGatherer
 		++Generation;
 	}
 
-	/** Clear all buffers for next frame | 清空所有缓冲区为下一帧准备 */
+	/** Clear all buffers for next frame */
 	void Reset()
 	{
 		Items.Reset();
@@ -485,7 +469,7 @@ public:
 		Unlock(); // Exit Critical Section
 	}
 
-	// --- FName-based flag operations | 基于FName的旗标操作 ---
+	// --- FName-based flag operations
 
 	FORCEINLINE bool HasFlagByName(const FName FlagName) const
 	{
@@ -656,8 +640,7 @@ private:
 
 	// Config signature captured whenever a cache piece is built; a mismatch on access means a
 	// config list was mutated externally (e.g. from Blueprint, which cannot call MarkCacheDirty),
-	// so all caches are re-marked dirty and rebuilt. | 每当一块缓存构建完成时记录的配置签名；
-	// | 访问时不一致 ⇒ 配置列表被外部修改（如蓝图 — 蓝图无法调用 MarkCacheDirty）⇒ 全部缓存重新标脏重建。
+	// so all caches are re-marked dirty and rebuilt.
 	mutable uint64 CachedConfigSignature = 0;
 
 public:
@@ -701,7 +684,6 @@ public:
 	{
 		// 1. Create Bound Query — the EntityManager-taking constructor is 5.6+;
 		//    5.4/5.5 default-construct and populate requirements directly.
-		//    | 构造绑定查询 —— 接 EntityManager 的构造函数为 5.6+；5.4/5.5 默认构造后直接填需求。
 #if MASSAPI_ENGINE_AT_LEAST(5, 6)
 		FMassEntityQuery NativeQuery(EntityManager);
 #else
@@ -715,7 +697,7 @@ public:
 	}
 
 	// Declared const (the flags are mutable) so const accessors can re-mark dirty when the
-	// config signature changed. | 声明为 const（脏标记为 mutable），使 const 访问器能在配置签名变化时重新标脏。
+	// config signature changed.
 	FORCEINLINE void MarkCacheDirty() const
 	{
 		bIsAllCompDirty = true;
@@ -728,7 +710,7 @@ private:
 	// ----------- Private Helpers -----------
 
 	/** FNV-1a fold over the 6 config arrays — detects count/order/element edits.
-	 *  | 对 6 个配置数组做 FNV-1a 折叠 — 检测数量/顺序/元素修改。 */
+	 **/
 	uint64 ComputeConfigSignature() const
 	{
 		uint64 H = 14695981039346656037ull;
@@ -750,8 +732,8 @@ private:
 
 	/** Blueprint mutates the config lists directly (there is no way to call MarkCacheDirty
 	 *  from BP); comparing signatures on access keeps the lazy caches correct with zero user
-	 *  action. | 蓝图会直接修改配置列表（BP 无法调用 MarkCacheDirty）；访问时比对签名，
-	 *  无需用户任何操作即可保持惰性缓存正确。 */
+	 * action.
+	 **/
 	FORCEINLINE void RefreshCacheIfConfigChanged() const
 	{
 		if (CachedConfigSignature != ComputeConfigSignature())
@@ -784,7 +766,7 @@ private:
 			{
 				for (const TObjectPtr<UScriptStruct>& Struct : List)
 				{
-					if (!Struct) continue;
+					if (!::IsValid(Struct)) continue;
 					if (Struct->IsChildOf(FMassTag::StaticStruct())) { OutQuery.AddTagRequirement(*Struct, TagP); }
 					else if (Struct->IsChildOf(FMassSharedFragment::StaticStruct()))
 					{
@@ -792,8 +774,7 @@ private:
 						OutQuery.AddSharedRequirement(Struct, Access, FragP);
 #else
 						// ≤5.5 has no runtime-typed (UScriptStruct*) shared requirement API — only
-						// the template form. Skip with a warning. | ≤5.5 无运行期类型（UScriptStruct*）
-						// 的 shared 需求 API —— 仅模板形式。跳过并告警。
+						// the template form. Skip with a warning.
 						UE_LOG(LogTemp, Warning, TEXT("AddReqs: runtime-typed SharedFragment requirements are not supported on UE 5.4/5.5 — skipped '%s'"), *Struct->GetName());
 #endif
 					}
@@ -808,8 +789,7 @@ private:
 #if MASSAPI_ENGINE_AT_LEAST(5, 6)
 						OutQuery.AddChunkRequirement(Struct, Access, FragP);
 #else
-						// ≤5.5 has no runtime-typed chunk requirement API either. | ≤5.5 亦无
-						// 运行期类型的 chunk 需求 API。
+						// ≤5.5 has no runtime-typed chunk requirement API either.
 						UE_LOG(LogTemp, Warning, TEXT("AddReqs: runtime-typed ChunkFragment requirements are not supported on UE 5.4/5.5 — skipped '%s'"), *Struct->GetName());
 #endif
 					}
@@ -828,22 +808,19 @@ private:
 		AllFlagsBitmask_Cache = 0; AnyFlagsBitmask_Cache = 0; NoneFlagsBitmask_Cache = 0;
 		AllFlagsBitmaskHigh_Cache = 0; AnyFlagsBitmaskHigh_Cache = 0; NoneFlagsBitmaskHigh_Cache = 0;
 
-		// Resolve FName flags via settings registry | 通过设置注册表解析 FName 旗标
-		if (const UMassAPIFlagSettings* Settings = GetDefault<UMassAPIFlagSettings>())
+		// Resolve through ResolveFlag rather than reading the registry here: one reader keeps an
+		// unknown name visible, and it must not silently shrink the filter this query compiles to.
+		auto SetFlagBit = [&](int64& LowMask, int64& HighMask, const FName& FlagName)
 		{
-			auto SetFlagBit = [&](int64& LowMask, int64& HighMask, const FName& FlagName)
-			{
-				if (const EEntityFlags* Flag = Settings->FlagRegistry.Find(FlagName))
-				{
-					const uint8 Index = static_cast<uint8>(*Flag);
-					if (Index >= 64) { HighMask |= (1LL << (Index - 64)); }
-					else { LowMask |= (1LL << Index); }
-				}
-			};
-			for (const FName& FlagName : AllFlagsList) { SetFlagBit(AllFlagsBitmask_Cache, AllFlagsBitmaskHigh_Cache, FlagName); }
-			for (const FName& FlagName : AnyFlagsList) { SetFlagBit(AnyFlagsBitmask_Cache, AnyFlagsBitmaskHigh_Cache, FlagName); }
-			for (const FName& FlagName : NoneFlagsList) { SetFlagBit(NoneFlagsBitmask_Cache, NoneFlagsBitmaskHigh_Cache, FlagName); }
-		}
+			const EEntityFlags Flag = UMassAPIFlagSettings::ResolveFlag(FlagName);
+			if (Flag == EEntityFlags::EEntityFlags_MAX) return;
+			const uint8 Index = static_cast<uint8>(Flag);
+			if (Index >= 64) { HighMask |= (1LL << (Index - 64)); }
+			else { LowMask |= (1LL << Index); }
+		};
+		for (const FName& FlagName : AllFlagsList) { SetFlagBit(AllFlagsBitmask_Cache, AllFlagsBitmaskHigh_Cache, FlagName); }
+		for (const FName& FlagName : AnyFlagsList) { SetFlagBit(AnyFlagsBitmask_Cache, AnyFlagsBitmaskHigh_Cache, FlagName); }
+		for (const FName& FlagName : NoneFlagsList) { SetFlagBit(NoneFlagsBitmask_Cache, NoneFlagsBitmaskHigh_Cache, FlagName); }
 
 		bIsFlagsCacheDirty = false;
 		CachedConfigSignature = ComputeConfigSignature();
@@ -864,8 +841,7 @@ private:
 #if MASSAPI_ENGINE_AT_LEAST(5, 5)
 		OutComp = FMassArchetypeCompositionDescriptor(MoveTemp(F), MoveTemp(T), MoveTemp(C), MoveTemp(S), MoveTemp(CS));
 #else
-		// 5.4's descriptor constructor takes 4 bit sets — no const-shared. | 5.4 的
-		// 描述符构造为 4 位集 —— 无常量共享。
+		// 5.4's descriptor constructor takes 4 bit sets — no const-shared.
 		OutComp = FMassArchetypeCompositionDescriptor(MoveTemp(F), MoveTemp(T), MoveTemp(C), MoveTemp(S));
 #endif
 	}
@@ -882,9 +858,9 @@ private:
 	}
 };
 
-// ----------- Fluent Query Builder | 流式查询构建器 -----------
+// ----------- Fluent Query Builder
 
-// Compile-time access tags — short, collision-resistant | 编译期读写标签，简短防冲突
+// Compile-time access tags — short, collision-resistant
 template<EMassFragmentAccess Val>
 struct FAccessTag { static constexpr EMassFragmentAccess Value = Val; };
 
@@ -896,9 +872,10 @@ inline constexpr FAccessTag<EMassFragmentAccess::ReadWrite> MARW;  // MassAPI Re
  * Groups fragments by (Presence, Access) with variadic template packs,
  * auto-detects Tags/Shared/ConstShared for type-safe dispatch.
  *
- * Usage | 用法:
+ * Usage
+ *
  *   FEntityQueryBuilder(EntityQuery)
- *       .All<FAgentTag, FAITag>()                 // Tags: access ignored | 标签：忽略读写
+ * .All<FAgentTag, FAITag>()                 // Tags: access ignored
  *       .All<FLocating, FRotating>(MARW)          // ReadWrite
  *       .All<FScaling, FCollider>(MARO)           // ReadOnly
  *       .RegisterWithProcessor(*this);
@@ -942,7 +919,7 @@ struct FEntityQueryBuilder
 		Query.RegisterWithProcessor(Processor);
 	}
 
-	// Template — resolves to Processor.RegisterQuery() at call site | 模板 — 在调用点解析为Processor.RegisterQuery()
+	// Template — resolves to Processor.RegisterQuery() at call site
 	template<typename T>
 	void RegisterQuery(T& Processor)
 	{
@@ -955,14 +932,14 @@ private:
 	{
 		if constexpr (TIsDerivedFrom<T, FMassTag>::IsDerived)
 		{
-			// Tag — silently ignore Access | 标签 — 静默忽略读写
+			// Tag — silently ignore Access
 			Query.AddTagRequirement<T>(Presence);
 		}
 		else if constexpr (TIsDerivedFrom<T, FMassConstSharedFragment>::IsDerived)
 		{
-			// ConstSharedFragment + ReadWrite = compile-time error | 常量共享片段 + 写入 = 编译期报错
+			// ConstSharedFragment + ReadWrite = compile-time error
 			static_assert(Access != EMassFragmentAccess::ReadWrite,
-				"ConstSharedFragment cannot be ReadWrite. Omit () or use ReadOnly. | 常量共享片段不支持 ReadWrite。请省略 () 或使用 ReadOnly。");
+				"ConstSharedFragment cannot be ReadWrite. Omit () or use ReadOnly.");
 			Query.AddConstSharedRequirement<T>(Presence);
 		}
 		else if constexpr (TIsDerivedFrom<T, FMassSharedFragment>::IsDerived)
@@ -1043,13 +1020,40 @@ public:
 	{
 	}
 
+	// Value semantics: a copy owns its own template. Blueprint variables therefore never share template data —
+	// editing one can never be observed through another. Owner is carried along so an edit still knows which
+	// component to publish back to; a handle with no owner is a pure value.
+	FEntityTemplateData(const FEntityTemplateData& Other) { CopyFrom(Other); }
+	FEntityTemplateData& operator=(const FEntityTemplateData& Other) { if (this != &Other) CopyFrom(Other); return *this; }
+	FEntityTemplateData(FEntityTemplateData&&) = default;
+	FEntityTemplateData& operator=(FEntityTemplateData&&) = default;
+
 	/** Checks if the handle points to valid data */
 	bool IsValid() const { return DataPtr.IsValid(); }
 
 	/** Provides direct access to the underlying FMassEntityTemplateData */
 	FMassEntityTemplateData* Get() const { return DataPtr.Get(); }
 
+	// Runtime provenance — the component this handle was read from (GetTemplateData / GetDataSourceTemplate).
+	// NOT a UPROPERTY: it never serializes; it only tells an edit where to publish its result.
+	// An owned handle is a LIVE component template (edits write through to the component). A handle built from
+	// scratch (MakeTemplateDataFromDataAsset) has no owner and is a VALUE: every edit derives its own object,
+	// which is exactly what per-variant graphs (Team0/Team1 templates) rely on.
+	void SetOwner(UObject* InOwner) { Owner = InOwner; }
+	UObject* GetOwner() const { return Owner.Get(); }
+
 private:
+	// Deep copy — every handle owns its template.
+	void CopyFrom(const FEntityTemplateData& Other)
+	{
+		Owner = Other.Owner;
+		if (Other.DataPtr.IsValid()) DataPtr = MakeShared<FMassEntityTemplateData>(*Other.DataPtr);
+		else DataPtr = TSharedPtr<FMassEntityTemplateData>();
+	}
+
 	// Use a shared pointer to manage the lifetime of the native FMassEntityTemplateData object.
 	TSharedPtr<FMassEntityTemplateData> DataPtr;
+
+	// Runtime-only provenance; intentionally not reflected or serialized.
+	TWeakObjectPtr<UObject> Owner;
 };

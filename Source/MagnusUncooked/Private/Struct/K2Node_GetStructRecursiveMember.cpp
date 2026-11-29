@@ -16,6 +16,8 @@
 #include "Struct/K2Node_GetStructMember.h"
 #include "NodeCompiler/Magnus_HyperNodeCompilerHandler.h"
 
+#define LOCTEXT_NAMESPACE "K2Node_GetStructRecursiveMember"
+
 //————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 //================ Node.Configuration																			========
@@ -31,23 +33,23 @@ FText UK2Node_GetStructRecursiveMember::GetNodeTitle(ENodeTitleType::Type TitleT
 			UScriptStruct* StructType = StructMemberReference.StructType.Get();
 			int32 MemberCount = StructMemberReference.MemberPaths.Num();
 
-			if (StructType)
+			if (::IsValid(StructType))
 			{
 				if (MemberCount == 1)
 				{
 					CachedNodeTitle.SetCachedText(
-						FText::FromString(FString::Printf(TEXT("Get %s.%s"),
-							*StructType->GetDisplayNameText().ToString(),
-							*StructMemberReference.MemberPaths[0])),
+						FText::Format(LOCTEXT("NodeTitleSingleMember", "Get {0}.{1}"),
+							StructType->GetDisplayNameText(),
+							FText::FromString(StructMemberReference.MemberPaths[0])),
 						this
 					);
 				}
 				else
 				{
 					CachedNodeTitle.SetCachedText(
-						FText::FromString(FString::Printf(TEXT("Get %s [%d members]"),
-							*StructType->GetDisplayNameText().ToString(),
-							MemberCount)),
+						FText::Format(LOCTEXT("NodeTitleMultipleMembers", "Get {0} [{1} members]"),
+							StructType->GetDisplayNameText(),
+							FText::AsNumber(MemberCount)),
 						this
 					);
 				}
@@ -55,7 +57,7 @@ FText UK2Node_GetStructRecursiveMember::GetNodeTitle(ENodeTitleType::Type TitleT
 			else
 			{
 				CachedNodeTitle.SetCachedText(
-					FText::FromString(TEXT("GetStructMember (Invalid)")),
+					LOCTEXT("NodeTitleInvalid", "GetStructMember (Invalid)"),
 					this
 				);
 			}
@@ -63,7 +65,7 @@ FText UK2Node_GetStructRecursiveMember::GetNodeTitle(ENodeTitleType::Type TitleT
 		return CachedNodeTitle;
 	}
 
-	return FText::FromString(TEXT("GetStructMember"));
+	return LOCTEXT("NodeTitle", "GetStructMember");
 }
 
 FLinearColor UK2Node_GetStructRecursiveMember::GetNodeTitleColor() const
@@ -80,19 +82,20 @@ FText UK2Node_GetStructRecursiveMember::GetTooltipText() const
 			UScriptStruct* StructType = StructMemberReference.StructType.Get();
 			int32 MemberCount = StructMemberReference.MemberPaths.Num();
 
-			if (StructType)
+			if (::IsValid(StructType))
 			{
-				CachedTooltip.SetCachedText(
-					FText::FromString(FString::Printf(TEXT("Gets %d member(s) from '%s' (supports nested paths like 'Transform.Location.X')"),
-						MemberCount,
-						*StructType->GetDisplayNameText().ToString())),
-					this
-				);
+					CachedTooltip.SetCachedText(
+						FText::Format(LOCTEXT("TooltipMembers", "Gets {0} {1} from '{2}' (supports nested paths like 'Transform.Location.X')"),
+							FText::AsNumber(MemberCount),
+							MemberCount == 1 ? LOCTEXT("TooltipMemberSingular", "member") : LOCTEXT("TooltipMemberPlural", "members"),
+							StructType->GetDisplayNameText()),
+						this
+					);
 			}
 			else
 			{
 				CachedTooltip.SetCachedText(
-					FText::FromString(TEXT("Gets members from a Struct (Invalid struct type)")),
+					LOCTEXT("TooltipInvalidStruct", "Gets members from a Struct (Invalid struct type)"),
 					this
 				);
 			}
@@ -100,12 +103,12 @@ FText UK2Node_GetStructRecursiveMember::GetTooltipText() const
 		return CachedTooltip;
 	}
 
-	return FText::FromString(TEXT("Gets multiple members from a Struct (supports nested paths)\nSelect members in the Details panel"));
+	return LOCTEXT("TooltipDefault", "Gets multiple members from a Struct (supports nested paths)\nSelect members in the Details panel");
 }
 
 FText UK2Node_GetStructRecursiveMember::GetMenuCategory() const
 {
-	return FText::FromString(TEXT("Utilities|Struct Fields"));
+	return LOCTEXT("MenuCategory", "Utilities|Struct Fields");
 }
 
 FSlateIcon UK2Node_GetStructRecursiveMember::GetIconAndTint(FLinearColor& OutColor) const
@@ -121,13 +124,13 @@ FSlateIcon UK2Node_GetStructRecursiveMember::GetIconAndTint(FLinearColor& OutCol
 
 void UK2Node_GetStructRecursiveMember::AllocateDefaultPins()
 {
-	// Create the input pin: Struct (type comes from MemberReference) | 创建输入引脚：Struct (根据 MemberReference 确定类型)
+	// Create the input pin: Struct (type comes from MemberReference)
 	UEdGraphPin* StructInputPin = CreatePin(EGPD_Input, UEdGraphSchema_K2::PC_Wildcard, UK2Node_GetStructRecursiveMember::StructPinName());
 	StructInputPin->PinType.bIsReference = true;
 
 	Super::AllocateDefaultPins();
 
-	// Update pin types from MemberReference | 根据 MemberReference 更新引脚类型
+	// Update pin types from MemberReference
 	OnMemberReferenceChanged();
 }
 
@@ -135,8 +138,8 @@ void UK2Node_GetStructRecursiveMember::AllocateDefaultPins()
 
 void UK2Node_GetStructRecursiveMember::ReallocatePinsDuringReconstruction(TArray<UEdGraphPin*>& OldPins)
 {
-	// Before reconstruction, save the old output pin connections | 在重建之前，保存旧的输出引脚连接信息
-	// Key: pin name, Value: every pin it is linked to | Key: 引脚名称, Value: 该引脚连接到的所有引脚
+	// Before reconstruction, save the old output pin connections
+	// Key: pin name, Value: every pin it is linked to
 	TMap<FName, TArray<UEdGraphPin*>> OldPinConnections;
 	for (UEdGraphPin* OldPin : OldPins)
 	{
@@ -148,18 +151,18 @@ void UK2Node_GetStructRecursiveMember::ReallocatePinsDuringReconstruction(TArray
 
 	Super::ReallocatePinsDuringReconstruction(OldPins);
 
-	// After reconstruction, restore output pin connections | 重建后，恢复输出引脚的连接
-	// Restore a link only when both pin name and type match | 只有在引脚名称和类型都匹配的情况下才恢复连接
+	// After reconstruction, restore output pin connections
+	// Restore links by pin-name lookup only, without type validation (links may mis-match after a rename/refactor and need manual checking)
 	for (const auto& Pair : OldPinConnections)
 	{
 		FName PinName = Pair.Key;
 		const TArray<UEdGraphPin*>& LinkedPins = Pair.Value;
 
-		// Find the newly created pin with the same name | 查找新创建的同名引脚
+		// Find the newly created pin with the same name
 		UEdGraphPin* NewPin = FindPin(PinName, EGPD_Output);
 		if (NewPin && LinkedPins.Num() > 0)
 		{
-			// Restore the links | 恢复连接
+			// Restore the links
 			for (UEdGraphPin* LinkedPin : LinkedPins)
 			{
 				if (LinkedPin)
@@ -175,7 +178,7 @@ void UK2Node_GetStructRecursiveMember::PostReconstructNode()
 {
 	Super::PostReconstructNode();
 
-	// Update pin types after reconstruction | 重建后更新引脚类型
+	// Update pin types after reconstruction
 	OnMemberReferenceChanged();
 }
 
@@ -195,36 +198,37 @@ void UK2Node_GetStructRecursiveMember::PinTypeChanged(UEdGraphPin* Pin)
 
 bool UK2Node_GetStructRecursiveMember::IsConnectionDisallowed(const UEdGraphPin* MyPin, const UEdGraphPin* OtherPin, FString& OutReason) const
 {
-	// Restrict the input pin to the correct struct type | 限制输入引脚只能连接正确的结构体类型
+	// Restrict the input pin to the correct struct type
 	if (MyPin && MyPin->PinName == UK2Node_GetStructRecursiveMember::StructPinName())
 	{
-		// If the input pin already has a type (set from MemberReference), check the match | 如果输入引脚已经有类型（从 MemberReference 设置），检查类型匹配
+		// If the input pin already has a type (set from MemberReference), check the match
 		if (MyPin->PinType.PinCategory == UEdGraphSchema_K2::PC_Struct)
 		{
 			if (OtherPin->PinType.PinCategory != UEdGraphSchema_K2::PC_Struct ||
 				OtherPin->PinType.PinSubCategoryObject != MyPin->PinType.PinSubCategoryObject)
 			{
 				UScriptStruct* ExpectedStruct = Cast<UScriptStruct>(MyPin->PinType.PinSubCategoryObject.Get());
-				if (ExpectedStruct)
+				if (::IsValid(ExpectedStruct))
 				{
-					OutReason = FString::Printf(TEXT("Input must be of type '%s'."), *ExpectedStruct->GetDisplayNameText().ToString());
+					OutReason = FText::Format(LOCTEXT("InputMustBeOfType", "Input must be of type '{0}'."),
+						ExpectedStruct->GetDisplayNameText()).ToString();
 				}
 				else
 				{
-					OutReason = TEXT("Struct type mismatch.");
+					OutReason = LOCTEXT("StructTypeMismatch", "Struct type mismatch.").ToString();
 				}
 				return true;
 			}
 		}
 	}
 
-	// Check output pins | 检查输出引脚
+	// Check output pins
 	if (MyPin && MyPin->Direction == EGPD_Output)
 	{
-		// If the output pin is a Wildcard, disallow the connection | 如果输出引脚为 Wildcard，不允许连接
+		// If the output pin is a Wildcard, disallow the connection
 		if (MyPin->PinType.PinCategory == UEdGraphSchema_K2::PC_Wildcard)
 		{
-			OutReason = TEXT("Please select members in the Details panel first.");
+			OutReason = LOCTEXT("SelectMembersFirst", "Please select members in the Details panel first.").ToString();
 			return true;
 		}
 	}
@@ -236,28 +240,28 @@ void UK2Node_GetStructRecursiveMember::NotifyPinConnectionListChanged(UEdGraphPi
 {
 	Super::NotifyPinConnectionListChanged(Pin);
 
-	// When the Struct pin's connections change, sync the type and update MemberReference | 当 Struct 引脚连接改变时，同步类型并更新 MemberReference
+	// When the Struct pin's connections change, sync the type and update MemberReference
 	if (Pin && Pin->PinName == UK2Node_GetStructRecursiveMember::StructPinName())
 	{
 		if (Pin->LinkedTo.Num() > 0)
 		{
-			// Linked: sync the type | 有连接，同步类型
+			// Linked: sync the type
 			UEdGraphPin* LinkedPin = Pin->LinkedTo[0];
 			if (LinkedPin && LinkedPin->PinType.PinSubCategoryObject.IsValid())
 			{
 				UScriptStruct* ConnectedStructType = Cast<UScriptStruct>(LinkedPin->PinType.PinSubCategoryObject.Get());
-				if (ConnectedStructType)
+				if (::IsValid(ConnectedStructType))
 				{
-					// Update the pin type | 更新引脚类型
+					// Update the pin type
 					Pin->PinType = LinkedPin->PinType;
 					Pin->PinType.bIsReference = true;
 
-					// Sync it into MemberReference.StructType | 同步到 MemberReference.StructType
+					// Sync it into MemberReference.StructType
 					if (StructMemberReference.StructType != ConnectedStructType)
 					{
 						StructMemberReference.StructType = ConnectedStructType;
 
-						// Validate that existing MemberPaths are still valid in the new struct | 验证现有的 MemberPaths 是否在新结构体中有效
+						// Validate that existing MemberPaths are still valid in the new struct
 						TArray<FString> ValidPaths;
 						for (const FString& Path : StructMemberReference.MemberPaths)
 						{
@@ -268,13 +272,13 @@ void UK2Node_GetStructRecursiveMember::NotifyPinConnectionListChanged(UEdGraphPi
 							}
 						}
 
-						// If any path is invalid, update MemberPaths | 如果有路径无效，更新 MemberPaths
+						// If any path is invalid, update MemberPaths
 						if (ValidPaths.Num() != StructMemberReference.MemberPaths.Num())
 						{
 							StructMemberReference.MemberPaths = ValidPaths;
 						}
 
-						// Refresh the output pins | 更新输出引脚
+						// Refresh the output pins
 						OnMemberReferenceChanged();
 					}
 
@@ -284,20 +288,20 @@ void UK2Node_GetStructRecursiveMember::NotifyPinConnectionListChanged(UEdGraphPi
 		}
 		else
 		{
-			// Unlinked: reset to Wildcard and clear the StructType | 断开连接，重置为 Wildcard 并清空 StructType
+			// Unlinked: reset to Wildcard and clear the StructType
 			Pin->PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
 			Pin->PinType.PinSubCategoryObject = nullptr;
 			Pin->PinType.bIsReference = true;
 
-			// Reset StructMemberReference.StructType | 重置 StructMemberReference.StructType
+			// Reset StructMemberReference.StructType
 			if (StructMemberReference.StructType.Get())
 			{
 				StructMemberReference.StructType = nullptr;
 
-				// Empty MemberPaths (no struct type remains) | 清空 MemberPaths（因为没有结构体类型了）
+				// Empty MemberPaths (no struct type remains)
 				StructMemberReference.MemberPaths.Empty();
 
-				// Refresh the output pins | 更新输出引脚
+				// Refresh the output pins
 				OnMemberReferenceChanged();
 			}
 
@@ -319,13 +323,13 @@ void UK2Node_GetStructRecursiveMember::ValidateNodeDuringCompilation(class FComp
 	}
 
 	UScriptStruct* StructType = StructMemberReference.StructType.Get();
-	if (!StructType)
+	if (!::IsValid(StructType))
 	{
 		MessageLog.Error(TEXT("Struct type is invalid. @@"), this);
 		return;
 	}
 
-	// Validate all paths | 验证所有路径
+	// Validate all paths
 	for (const FString& MemberPath : StructMemberReference.MemberPaths)
 	{
 		FProperty* Property = StructMemberHelper::FindPropertyByRecursivePath(StructType, MemberPath);
@@ -349,14 +353,14 @@ void UK2Node_GetStructRecursiveMember::ValidateNodeDuringCompilation(class FComp
 
 UScriptStruct* UK2Node_GetStructRecursiveMember::GetStructType() const
 {
-	// Take the struct type from MemberReference only | 只从 MemberReference 获取结构体类型
+	// Take the struct type from MemberReference only
 	return StructMemberReference.StructType.Get();
 }
 
 FProperty* UK2Node_GetStructRecursiveMember::GetPropertyFromPath(const FString& MemberPath) const
 {
 	UScriptStruct* StructType = GetStructType();
-	if (!StructType)
+	if (!::IsValid(StructType))
 	{
 		return nullptr;
 	}
@@ -372,24 +376,24 @@ void UK2Node_GetStructRecursiveMember::SetMemberPaths(const TArray<FString>& InM
 
 void UK2Node_GetStructRecursiveMember::OnMemberReferenceChanged()
 {
-	// Update the input pin type | 更新输入引脚类型
+	// Update the input pin type
 	if (UEdGraphPin* StructInputPin = FindPin(UK2Node_GetStructRecursiveMember::StructPinName()))
 	{
 		UScriptStruct* StructType = GetStructType();
 
-		// If the pin is unlinked, set its type from MemberReference | 如果引脚没有连接，根据 MemberReference 设置引脚类型
+		// If the pin is unlinked, set its type from MemberReference
 		if (StructInputPin->LinkedTo.Num() == 0)
 		{
-			if (StructType)
+			if (::IsValid(StructType))
 			{
-				// Set the input pin to the specified struct type | 设置输入引脚为指定的结构体类型
+				// Set the input pin to the specified struct type
 				StructInputPin->PinType.PinCategory = UEdGraphSchema_K2::PC_Struct;
 				StructInputPin->PinType.PinSubCategoryObject = StructType;
 				StructInputPin->PinType.bIsReference = true;
 			}
 			else
 			{
-				// No struct type: set it to Wildcard | 没有结构体类型，设置为 Wildcard
+				// No struct type: set it to Wildcard
 				StructInputPin->PinType.PinCategory = UEdGraphSchema_K2::PC_Wildcard;
 				StructInputPin->PinType.PinSubCategoryObject = nullptr;
 				StructInputPin->PinType.bIsReference = true;
@@ -397,7 +401,7 @@ void UK2Node_GetStructRecursiveMember::OnMemberReferenceChanged()
 		}
 	}
 
-	// Before deleting pins, save every output pin's connections | 在删除引脚之前，保存所有输出引脚的连接信息
+	// Before deleting pins, save every output pin's connections
 	TMap<FName, TArray<UEdGraphPin*>> OldPinConnections;
 	for (UEdGraphPin* Pin : Pins)
 	{
@@ -407,7 +411,7 @@ void UK2Node_GetStructRecursiveMember::OnMemberReferenceChanged()
 		}
 	}
 
-	// Remove all output pins (they will be recreated in the correct order) | 移除所有输出引脚（我们会按正确顺序重新创建）
+	// Remove all output pins (they will be recreated in the correct order)
 	TArray<UEdGraphPin*> OutputPinsToRemove;
 	for (UEdGraphPin* Pin : Pins)
 	{
@@ -425,13 +429,13 @@ void UK2Node_GetStructRecursiveMember::OnMemberReferenceChanged()
 
 	bool bPinTypeChanged = (OutputPinsToRemove.Num() > 0);
 
-	// Sort member paths by offset | 按偏移量排序成员路径
+	// Sort member paths by offset
 	if (StructMemberReference.IsValid())
 	{
 		UScriptStruct* StructType = GetStructType();
-		if (StructType)
+		if (::IsValid(StructType))
 		{
-			// Build a paired array of paths and offset indices | 创建路径和偏移索引的配对数组
+			// Build a paired array of paths and offset indices
 			TArray<TPair<FString, TArray<int32>>> PathsWithOffsets;
 
 			for (const FString& MemberPath : StructMemberReference.MemberPaths)
@@ -443,13 +447,13 @@ void UK2Node_GetStructRecursiveMember::OnMemberReferenceChanged()
 				}
 			}
 
-			// Sort by offset index (depth-first) | 按偏移索引排序（深度优先）
+			// Sort by offset index (depth-first)
 			PathsWithOffsets.Sort([](const TPair<FString, TArray<int32>>& A, const TPair<FString, TArray<int32>>& B)
 			{
 				return StructMemberHelper::CompareOffsetIndices(A.Value, B.Value);
 			});
 
-			// Create pins in the sorted order | 按排序后的顺序创建引脚
+			// Create pins in the sorted order
 			const UEdGraphSchema_K2* Schema = GetDefault<UEdGraphSchema_K2>();
 
 			for (const auto& Pair : PathsWithOffsets)
@@ -466,11 +470,11 @@ void UK2Node_GetStructRecursiveMember::OnMemberReferenceChanged()
 				FEdGraphPinType NewPinType;
 				if (Schema->ConvertPropertyToPinType(Property, /*out*/ NewPinType))
 				{
-					// Create the new pin | 创建新引脚
+					// Create the new pin
 					UEdGraphPin* NewPin = CreatePin(EGPD_Output, NewPinType.PinCategory, PinName);
 					NewPin->PinType = NewPinType;
 
-					// Build the display name: turn every path level into its DisplayName | 构建显示名称：将路径中的每一级都转换为 DisplayName
+					// Build the display name: turn every path level into its DisplayName
 					FString DisplayPath;
 					TArray<FString> PathParts;
 					MemberPath.ParseIntoArray(PathParts, TEXT("."), true);
@@ -487,7 +491,7 @@ void UK2Node_GetStructRecursiveMember::OnMemberReferenceChanged()
 							}
 							DisplayPath += PathProp->GetDisplayNameText().ToString();
 
-							// Advance the struct type for the next level | 更新结构体类型用于下一级
+							// Advance the struct type for the next level
 							if (PathIdx < PathParts.Num() - 1)
 							{
 								FStructProperty* StructProp = CastField<FStructProperty>(PathProp);
@@ -502,7 +506,7 @@ void UK2Node_GetStructRecursiveMember::OnMemberReferenceChanged()
 					NewPin->PinFriendlyName = FText::FromString(DisplayPath.IsEmpty() ? MemberPath : DisplayPath);
 					bPinTypeChanged = true;
 
-					// Restore this pin's links (if the old pin had any) | 恢复该引脚的连接（如果旧引脚存在连接）
+					// Restore this pin's links (if the old pin had any)
 					if (TArray<UEdGraphPin*>* LinkedPins = OldPinConnections.Find(PinName))
 					{
 						for (UEdGraphPin* LinkedPin : *LinkedPins)
@@ -518,13 +522,13 @@ void UK2Node_GetStructRecursiveMember::OnMemberReferenceChanged()
 		}
 	}
 
-	// Notify the node change and blueprint modification immediately | 立即通知节点变化和蓝图修改
+	// Notify the node change and blueprint modification immediately
 	if (bPinTypeChanged || GetStructType())
 	{
-		// Force a refresh of the node display | 强制刷新节点显示
+		// Force a refresh of the node display
 		GetGraph()->NotifyGraphChanged();
 
-		// Notify the blueprint of the structural change | 通知蓝图结构变化
+		// Notify the blueprint of the structural change
 		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(GetBlueprint());
 	}
 }
@@ -533,7 +537,7 @@ void UK2Node_GetStructRecursiveMember::OnMemberReferenceChanged()
 
 FName UK2Node_GetStructRecursiveMember::OutputPinName(const FString& MemberPath)
 {
-	// Replace dots in the path with underscores to avoid pin name clashes | 将路径中的点号替换为下划线，避免引脚名称冲突
+	// Replace dots in the path with underscores to avoid pin name clashes
 	FString SafeName = MemberPath.Replace(TEXT("."), TEXT("_"));
 	return FName(*SafeName);
 }
@@ -545,11 +549,11 @@ void UK2Node_GetStructRecursiveMember::PostEditChangeProperty(FPropertyChangedEv
 	const FName PropertyName = (PropertyChangedEvent.Property != nullptr) ? PropertyChangedEvent.Property->GetFName() : NAME_None;
 	const FName MemberPropertyName = (PropertyChangedEvent.MemberProperty != nullptr) ? PropertyChangedEvent.MemberProperty->GetFName() : NAME_None;
 
-	// Check whether StructMemberReference or one of its sub-properties changed | 检查是否是 StructMemberReference 或其子属性发生了变化
+	// Check whether StructMemberReference or one of its sub-properties changed
 	if (PropertyName == GET_MEMBER_NAME_CHECKED(UK2Node_GetStructRecursiveMember, StructMemberReference) ||
 		MemberPropertyName == GET_MEMBER_NAME_CHECKED(UK2Node_GetStructRecursiveMember, StructMemberReference))
 	{
-		// Update the pins immediately | 立即更新引脚
+		// Update the pins immediately
 		OnMemberReferenceChanged();
 	}
 }
@@ -575,7 +579,7 @@ HNCH_StartExpandNode(UK2Node_GetStructRecursiveMember)
 
 void Compile() override
 {
-	// Validate the node configuration | 验证节点配置
+	// Validate the node configuration
 	if (!OwnerNode->StructMemberReference.IsValid())
 	{
 		CompilerContext.MessageLog.Error(TEXT("No members selected @@"), OwnerNode);
@@ -583,13 +587,13 @@ void Compile() override
 	}
 
 	UScriptStruct* StructType = OwnerNode->GetStructType();
-	if (!StructType)
+	if (!::IsValid(StructType))
 	{
 		CompilerContext.MessageLog.Error(TEXT("Invalid struct type @@"), OwnerNode);
 		return;
 	}
 
-	// Get the input pin | 获取输入引脚
+	// Get the input pin
 	UEdGraphPin* OriginalStructPin = ProxyPin(UK2Node_GetStructRecursiveMember::StructPinName());
 	if (!OriginalStructPin || OriginalStructPin->LinkedTo.Num() == 0)
 	{
@@ -597,15 +601,15 @@ void Compile() override
 		return;
 	}
 
-	// Cache intermediate nodes to avoid recreating them | 缓存中间节点，避免重复创建
-	// Key: path prefix (e.g. "Translation", "Translation.X") | Key: 路径前缀（例如 "Translation", "Translation.X"）
-	// Value: the output pin of that path's node | Value: 该路径对应节点的输出引脚
+	// Cache intermediate nodes to avoid recreating them
+	// Key: path prefix (e.g. "Translation", "Translation.X")
+	// Value: the output pin of that path's node
 	TMap<FString, UEdGraphPin*> PathPrefixToOutputPin;
 
-	// Create a node chain for each path | 为每个路径创建节点链
+	// Create a node chain for each path
 	for (const FString& MemberPath : OwnerNode->StructMemberReference.MemberPaths)
 	{
-		// Split the path | 分割路径
+		// Split the path
 		TArray<FString> PathParts;
 		MemberPath.ParseIntoArray(PathParts, TEXT("."), true);
 
@@ -614,16 +618,16 @@ void Compile() override
 			continue;
 		}
 
-		// Build the node chain | 创建节点链
-		UEdGraphPin* CurrentInputPin = OriginalStructPin->LinkedTo[0];  // source pin of the original link | 原始连接的源引脚
+		// Build the node chain
+		UEdGraphPin* CurrentInputPin = OriginalStructPin->LinkedTo[0];  // source pin of the original link
 		UScriptStruct* CurrentStructType = StructType;
-		FString CurrentPathPrefix;  // accumulated path prefix | 累积的路径前缀
+		FString CurrentPathPrefix;  // accumulated path prefix
 
 		for (int32 i = 0; i < PathParts.Num(); ++i)
 		{
 			const FString& PartName = PathParts[i];
 
-			// Build the current path prefix | 构建当前路径前缀
+			// Build the current path prefix
 			if (CurrentPathPrefix.IsEmpty())
 			{
 				CurrentPathPrefix = PartName;
@@ -633,16 +637,16 @@ void Compile() override
 				CurrentPathPrefix = CurrentPathPrefix + TEXT(".") + PartName;
 			}
 
-			// Check whether a node for this path was already created | 检查是否已经创建过这个路径的节点
+			// Check whether a node for this path was already created
 			UEdGraphPin** CachedOutputPin = PathPrefixToOutputPin.Find(CurrentPathPrefix);
 			UEdGraphPin* MemberOutputPin = nullptr;
 
 			if (CachedOutputPin && *CachedOutputPin)
 			{
-				// Use the cached node output | 使用缓存的节点输出
+				// Use the cached node output
 				MemberOutputPin = *CachedOutputPin;
 
-				// Advance the current struct type (for the next level) | 更新当前结构体类型（用于下一级）
+				// Advance the current struct type (for the next level)
 				if (i < PathParts.Num() - 1)
 				{
 					FProperty* Prop = FindFProperty<FProperty>(CurrentStructType, FName(*PartName));
@@ -658,20 +662,20 @@ void Compile() override
 			}
 			else
 			{
-				// Create a new GetStructMemberField node | 创建新的 GetStructMemberField 节点
+				// Create a new GetStructMemberField node
 				UK2Node_GetStructMember* GetMemberNode = SpawnNode<UK2Node_GetStructMember>();
 				GetMemberNode->StructMemberReference.StructType = CurrentStructType;
 				GetMemberNode->StructMemberReference.MemberPath = PartName;
 				GetMemberNode->AllocateDefaultPins();
 
-				// Connect the input | 连接输入
+				// Connect the input
 				UEdGraphPin* MemberStructPin = GetMemberNode->FindPin(TEXT("Struct"));
 				if (MemberStructPin)
 				{
 					Link(CurrentInputPin, MemberStructPin);
 				}
 
-				// Get the output | 获取输出
+				// Get the output
 				MemberOutputPin = GetMemberNode->FindPin(TEXT("FieldValue"));
 				if (!MemberOutputPin)
 				{
@@ -679,10 +683,10 @@ void Compile() override
 					break;
 				}
 
-				// Cache this node's output pin | 缓存该节点的输出引脚
+				// Cache this node's output pin
 				PathPrefixToOutputPin.Add(CurrentPathPrefix, MemberOutputPin);
 
-				// Advance the current struct type | 更新当前结构体类型
+				// Advance the current struct type
 				FProperty* Prop = FindFProperty<FProperty>(CurrentStructType, FName(*PartName));
 				if (Prop)
 				{
@@ -694,7 +698,7 @@ void Compile() override
 				}
 			}
 
-			// On the last level, link it to the original output pin | 如果是最后一级，连接到原始输出引脚
+			// On the last level, link it to the original output pin
 			if (i == PathParts.Num() - 1)
 			{
 				FName OutputPinNameForPath = UK2Node_GetStructRecursiveMember::OutputPinName(MemberPath);
@@ -706,7 +710,7 @@ void Compile() override
 			}
 			else
 			{
-				// Intermediate level: prepare the next level's input | 中间级，准备下一级的输入
+				// Intermediate level: prepare the next level's input
 				CurrentInputPin = MemberOutputPin;
 			}
 		}
@@ -717,5 +721,7 @@ HNCH_EndExpandNode(UK2Node_GetStructRecursiveMember)
 
 //————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
+
+#undef LOCTEXT_NAMESPACE
 
 #endif
