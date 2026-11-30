@@ -32,7 +32,7 @@ public:
 
 	//———————— UDeveloperSettings overrides
 
-	virtual FName GetCategoryName() const override { return FName(TEXT("Plugins")); }
+	virtual FName GetCategoryName() const override { return FName(TEXT("MassAPI")); }
 	virtual FName GetSectionName() const override { return FName(TEXT("MassAPI Flags")); }
 
 #if WITH_EDITOR
